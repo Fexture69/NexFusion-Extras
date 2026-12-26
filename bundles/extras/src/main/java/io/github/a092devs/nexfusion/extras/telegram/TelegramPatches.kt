@@ -613,6 +613,30 @@ private object TelegramBootstrap {
             runCatching { XposedHelpers.setBooleanField(msgObj, "isMediaSpoilersRevealed", true) }
             runCatching { XposedHelpers.setBooleanField(msgObj, "isMediaSpoilersRevealedInSharedMedia", true) }
             runCatching { XposedHelpers.setBooleanField(msgObj, "hasMediaSpoilers", false) }
+            // Also clear any baked-in SpoilerEffect / TextStyleSpan spoiler flags on messageText.
+            runCatching {
+                val text = XposedHelpers.getObjectField(msgObj, "messageText")
+                if (text is android.text.Spannable) {
+                    val spans = text.getSpans(0, text.length, Any::class.java)
+                    for (span in spans) {
+                        val name = span.javaClass.name
+                        if (name.contains("Spoiler", ignoreCase = true)) {
+                            text.removeSpan(span)
+                        } else if (name.endsWith("TextStyleSpan")) {
+                            runCatching {
+                                val runObj = XposedHelpers.getObjectField(span, "style")
+                                if (runObj != null) {
+                                    val flags = XposedHelpers.getIntField(runObj, "flags")
+                                    // TEXT_STYLE_SPOILER = 256 in Telegram
+                                    if ((flags and 256) != 0) {
+                                        XposedHelpers.setIntField(runObj, "flags", flags and 256.inv())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2845,26 +2869,52 @@ private object TelegramBootstrap {
             }
         }
 
+        // 9b. Auto-reveal spoilers on MessageObject before text/media layout runs
+        runCatching {
+            val msgObjCls = resolveClass(classLoader, "org.telegram.messenger.MessageObject")
+            if (msgObjCls != null) {
+                XposedBridge.hookAllConstructors(msgObjCls, object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        if (!TelegramFeatureState.revealSpoilers) return
+                        val msgObj = param.thisObject ?: return
+                        val owner = findMessageOwner(msgObj)
+                        stripSpoilersFromMessage(msgObj, owner, classLoader)
+                    }
+                })
+                for (methodName in listOf("hasMediaSpoilers", "isMediaSpoilersRevealed", "isMediaSpoilersRevealedInSharedMedia")) {
+                    hookAllSafe(
+                        classLoader,
+                        "org.telegram.messenger.MessageObject",
+                        methodName,
+                        object : XC_MethodHook() {
+                            override fun beforeHookedMethod(param: MethodHookParam) {
+                                if (!TelegramFeatureState.revealSpoilers) return
+                                param.result = (methodName != "hasMediaSpoilers")
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         // 10. Boost Download Speed
         runCatching {
-            hookAllSafe(
-                classLoader,
-                "org.telegram.messenger.FileLoadOperation",
-                "updateParams",
-                object : XC_MethodHook() {
-                    override fun afterHookedMethod(param: MethodHookParam) {
-                        if (!TelegramFeatureState.boostDownload) return
-                        val op = param.thisObject ?: return
-                        val chunkSize = 512 * 1024
-                        val maxReqs = 8
-                        val maxParts = ((2000L * 1024L * 1024L) / chunkSize).toInt()
-                        runCatching { XposedHelpers.setIntField(op, "downloadChunkSizeBig", chunkSize) }
-                        runCatching { XposedHelpers.setIntField(op, "maxDownloadRequests", maxReqs) }
-                        runCatching { XposedHelpers.setIntField(op, "maxDownloadRequestsBig", maxReqs) }
-                        runCatching { XposedHelpers.setIntField(op, "maxCdnParts", maxParts) }
-                    }
-                },
-            )
+            val boostDownloadHook = object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (!TelegramFeatureState.boostDownload) return
+                    val op = param.thisObject ?: return
+                    val chunkSize = 512 * 1024
+                    val maxReqs = 8
+                    val maxParts = ((4000L * 1024L * 1024L) / chunkSize).toInt()
+                    runCatching { XposedHelpers.setIntField(op, "downloadChunkSize", chunkSize) }
+                    runCatching { XposedHelpers.setIntField(op, "downloadChunkSizeBig", chunkSize) }
+                    runCatching { XposedHelpers.setIntField(op, "maxDownloadRequests", maxReqs) }
+                    runCatching { XposedHelpers.setIntField(op, "maxDownloadRequestsBig", maxReqs) }
+                    runCatching { XposedHelpers.setIntField(op, "maxCdnParts", maxParts) }
+                }
+            }
+            hookAllSafe(classLoader, "org.telegram.messenger.FileLoadOperation", "updateParams", boostDownloadHook)
+            hookAllSafe(classLoader, "org.telegram.messenger.FileLoadOperation", "start", boostDownloadHook)
         }
 
         // 11. Boost Upload Speed
@@ -2878,15 +2928,17 @@ private object TelegramBootstrap {
                         if (!TelegramFeatureState.boostUpload) return
                         val op = param.thisObject ?: return
                         val readBuffer = runCatching { XposedHelpers.getObjectField(op, "readBuffer") }.getOrNull()
-                        if (readBuffer != null) return
-                        val chunkBytes = runCatching { XposedHelpers.getIntField(op, "uploadChunkSize") }.getOrDefault(0)
-                        val boostChunk = 256 * 1024
-                        if (chunkBytes in (64 * 1024) until boostChunk) {
-                            runCatching { XposedHelpers.setIntField(op, "uploadChunkSize", boostChunk) }
-                            val oldMaxReq = runCatching { XposedHelpers.getIntField(op, "maxRequestsCount") }.getOrDefault(0)
-                            val targetMaxReq = 8192 / (boostChunk / 1024)
-                            val newMaxReq = if (oldMaxReq > 0) minOf(oldMaxReq, targetMaxReq) else targetMaxReq
-                            runCatching { XposedHelpers.setIntField(op, "maxRequestsCount", newMaxReq) }
+                        if (readBuffer == null) {
+                            val chunkBytes = runCatching { XposedHelpers.getIntField(op, "uploadChunkSize") }.getOrDefault(0)
+                            val boostChunk = 256 * 1024
+                            if (chunkBytes in 1 until boostChunk) {
+                                runCatching { XposedHelpers.setIntField(op, "uploadChunkSize", boostChunk) }
+                            }
+                        }
+                        val oldMaxReq = runCatching { XposedHelpers.getIntField(op, "maxRequestsCount") }.getOrDefault(0)
+                        val targetMaxReq = 16
+                        if (oldMaxReq < targetMaxReq) {
+                            runCatching { XposedHelpers.setIntField(op, "maxRequestsCount", targetMaxReq) }
                         }
                         val reqPerConn = runCatching { XposedHelpers.getObjectField(op, "uploadRequestsCount") as? IntArray }.getOrNull()
                         val maxConn = if (reqPerConn != null && reqPerConn.isNotEmpty()) minOf(8, reqPerConn.size) else 4

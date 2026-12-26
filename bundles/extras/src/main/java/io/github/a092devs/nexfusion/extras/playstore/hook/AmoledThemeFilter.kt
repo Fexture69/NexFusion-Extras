@@ -37,7 +37,6 @@ internal object AmoledThemeFilter {
                     if (!isNightMode(activity.resources) && !isNightMode()) return
                     val window = activity.window ?: return
                     window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
-                    window.decorView?.setBackgroundColor(Color.BLACK)
                     @Suppress("DEPRECATION")
                     runCatching {
                         window.statusBarColor = Color.BLACK
@@ -46,50 +45,6 @@ internal object AmoledThemeFilter {
                 }
             },
         )
-
-        val paintSetColorInt = XposedHelpers.findMethodExact(
-            Paint::class.java,
-            "setColor",
-            Int::class.javaPrimitiveType,
-        )
-        XposedBridge.hookMethod(
-            paintSetColorInt,
-            object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (!isNightMode()) return
-                    val color = param.args[0] as? Int ?: return
-                    val mapped = mapDarkSurface(color)
-                    if (mapped != color) {
-                        param.args[0] = mapped
-                    }
-                }
-            },
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
-                val paintSetColorLong = XposedHelpers.findMethodExact(
-                    Paint::class.java,
-                    "setColor",
-                    Long::class.javaPrimitiveType,
-                )
-                XposedBridge.hookMethod(
-                    paintSetColorLong,
-                    object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (!isNightMode()) return
-                            val colorLong = param.args[0] as? Long ?: return
-                            if (!Color.isSrgb(colorLong)) return
-                            val argb = Color.toArgb(colorLong)
-                            val mapped = mapDarkSurface(argb)
-                            if (mapped != argb) {
-                                param.args[0] = Color.pack(mapped)
-                            }
-                        }
-                    },
-                )
-            }
-        }
 
         XposedBridge.hookMethod(
             XposedHelpers.findMethodExact(

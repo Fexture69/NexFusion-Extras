@@ -4,6 +4,15 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.63
+
+- **Telegram**
+  - Fixed **Auto-reveal spoilers** so spoiler text spans and media spoilers are stripped and revealed reliably before messages render.
+  - Improved **Boost download speed** with broader `FileLoadOperation` hooks, chunk-size tuning, and 4 GB Premium-safe part limits.
+  - Improved **Boost upload speed** by removing the early `readBuffer` guard, lowering the chunk threshold, and raising concurrent request counts.
+- **Google Play Store**
+  - Preserved original UI and transition animations while keeping dark-mode AMOLED backgrounds active.
+
 ## 1.0.62
 
 - **Battery Guru (`2.5.1.5+`)**
