@@ -4,6 +4,15 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.62
+
+- **Battery Guru (`2.5.1.5+`)**
+  - Updated ad blocking for the Next-Gen Google Mobile Ads SDK (`AdActivity`, `MobileAds` initialization, and ad unit checks).
+  - Fixed the setup/permissions screen freezing and becoming unresponsive, and improved subscription state handling.
+- **Google Play Store**
+  - Fixed faint horizontal seam lines between rounded cards in the account menu.
+  - Improved dark-surface handling across Material 3 containers, `View` backgrounds, `ColorDrawable`, and `GradientDrawable`.
+
 ## 1.0.61
 
 - **Google Play Store**
