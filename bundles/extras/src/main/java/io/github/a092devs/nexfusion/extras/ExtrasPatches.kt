@@ -14,6 +14,7 @@ import io.github.a092devs.nexfusion.extras.facebook.FacebookPatches
 import io.github.a092devs.nexfusion.extras.idm.IDMPatches
 import io.github.a092devs.nexfusion.extras.instagram.InstagramPatches
 import io.github.a092devs.nexfusion.extras.jiohotstar.JioHotstarPatches
+import io.github.a092devs.nexfusion.extras.life360.Life360Patches
 import io.github.a092devs.nexfusion.extras.linkedin.LinkedInPatches
 import io.github.a092devs.nexfusion.extras.macrodroid.MacroDroidPatches
 import io.github.a092devs.nexfusion.extras.nokoprint.NokoPrintPatches
@@ -348,6 +349,14 @@ class ExtrasPatches : PatchBundle {
                     AppTarget("458.0.0.58.163"),
                     AppTarget("457.0.0.55.73"),
                     AppTarget("456.0.0.53.78"),
+                ),
+            ),
+            AppPatchInfo(
+                appName = "Life360",
+                packageName = "com.life360.android.safetymapd",
+                patches = Life360Patches,
+                targets = listOf(
+                    AppTarget("26.48.0"),
                 ),
             ),
             AppPatchInfo(
