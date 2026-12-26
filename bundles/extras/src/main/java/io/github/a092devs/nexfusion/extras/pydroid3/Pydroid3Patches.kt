@@ -124,10 +124,28 @@ val DisableTrackingPatch = patch(
 }
 
 val AmoledThemePatch = patch(
-    name = "AMOLED dark theme",
-    description = "Applies pure black AMOLED backgrounds when dark theme is active.",
+    name = "AMOLED black",
+    description = "Applies pure black AMOLED backgrounds dynamically when dark theme is active.",
     use = false,
 ) {
+    val elevatedBlack = 0xFF0A0A0A.toInt()
+    fun mapDarkSurface(color: Int): Int {
+        if ((color ushr 24) != 0xFF) return color
+        val r = (color ushr 16) and 0xFF
+        val g = (color ushr 8) and 0xFF
+        val b = color and 0xFF
+        val max = maxOf(r, g, b)
+        if (max > 52 || max == 0) return color
+        val min = minOf(r, g, b)
+        if (max - min > 20) return color
+        return if (max <= 32) Color.BLACK else elevatedBlack
+    }
+
+    fun isDark(res: android.content.res.Resources?): Boolean {
+        val r = res ?: return false
+        return (r.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
     runCatching {
         XposedHelpers.findAndHookMethod(
             Activity::class.java,
@@ -135,16 +153,83 @@ val AmoledThemePatch = patch(
             object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val activity = param.thisObject as? Activity ?: return
-                    val nightMask = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-                    if (nightMask == Configuration.UI_MODE_NIGHT_YES) {
-                        activity.window?.apply {
-                            setBackgroundDrawable(ColorDrawable(Color.BLACK))
-                            @Suppress("DEPRECATION")
-                            statusBarColor = Color.BLACK
-                            @Suppress("DEPRECATION")
-                            navigationBarColor = Color.BLACK
-                        }
+                    if (!isDark(activity.resources)) return
+                    activity.window?.apply {
+                        setBackgroundDrawable(ColorDrawable(Color.BLACK))
+                        decorView?.setBackgroundColor(Color.BLACK)
+                        @Suppress("DEPRECATION")
+                        statusBarColor = Color.BLACK
+                        @Suppress("DEPRECATION")
+                        navigationBarColor = Color.BLACK
                     }
+                }
+            },
+        )
+
+        XposedHelpers.findAndHookMethod(
+            android.content.res.Resources::class.java,
+            "getColor",
+            Int::class.javaPrimitiveType,
+            android.content.res.Resources.Theme::class.java,
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (!isDark(param.thisObject as? android.content.res.Resources)) return
+                    val c = param.result as? Int ?: return
+                    val mapped = mapDarkSurface(c)
+                    if (mapped != c) param.result = mapped
+                }
+            },
+        )
+
+        @Suppress("DEPRECATION")
+        XposedHelpers.findAndHookMethod(
+            android.content.res.Resources::class.java,
+            "getColor",
+            Int::class.javaPrimitiveType,
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (!isDark(param.thisObject as? android.content.res.Resources)) return
+                    val c = param.result as? Int ?: return
+                    val mapped = mapDarkSurface(c)
+                    if (mapped != c) param.result = mapped
+                }
+            },
+        )
+
+        io.github.a092devs.nexfusion.compat.XposedBridge.hookAllMethods(
+            android.view.View::class.java,
+            "setBackgroundColor",
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val v = param.thisObject as? android.view.View ?: return
+                    if (!isDark(v.resources)) return
+                    val c = param.args.firstOrNull() as? Int ?: return
+                    val mapped = mapDarkSurface(c)
+                    if (mapped != c) param.args[0] = mapped
+                }
+            },
+        )
+
+        io.github.a092devs.nexfusion.compat.XposedBridge.hookAllMethods(
+            ColorDrawable::class.java,
+            "setColor",
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val c = param.args.firstOrNull() as? Int ?: return
+                    val mapped = mapDarkSurface(c)
+                    if (mapped != c) param.args[0] = mapped
+                }
+            },
+        )
+
+        io.github.a092devs.nexfusion.compat.XposedBridge.hookAllMethods(
+            android.graphics.drawable.GradientDrawable::class.java,
+            "setColor",
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val c = param.args.firstOrNull() as? Int ?: return
+                    val mapped = mapDarkSurface(c)
+                    if (mapped != c) param.args[0] = mapped
                 }
             },
         )

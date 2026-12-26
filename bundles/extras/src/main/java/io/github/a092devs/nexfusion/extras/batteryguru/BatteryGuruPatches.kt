@@ -33,6 +33,14 @@ private val subscriptionsSetterMethod = findMethodDirect {
     }
 }
 
+private val billingNullLastKnownMethods = io.github.a092devs.nexfusion.morphe.findMethodListDirect {
+    findMethod {
+        matcher {
+            usingStrings("billing_null(lastKnownSubscribed=")
+        }
+    }
+}
+
 private val gmsAvailabilityMethod = findMethodDirect {
     findMethod {
         matcher {
@@ -41,6 +49,22 @@ private val gmsAvailabilityMethod = findMethodDirect {
             usingStrings("GooglePlayServicesUtil", "com.google.android.gms.version")
         }
     }.single()
+}
+
+private val nextGenMobileAdsInitMethods = io.github.a092devs.nexfusion.morphe.findMethodListDirect {
+    findMethod {
+        matcher {
+            usingStrings("MobileAds.initialize was called already, any different settings will be ignored.")
+        }
+    }
+}
+
+private val nextGenAdUnitIdCheckMethods = io.github.a092devs.nexfusion.morphe.findMethodListDirect {
+    findMethod {
+        matcher {
+            usingStrings("Ad unit ID cannot be null.")
+        }
+    }
 }
 
 private val umpConsentCheckMethod = findMethodDirect {
@@ -203,6 +227,21 @@ val UnlockPremium = patch(
     }.onFailure {
         PatcherLog.error(it) { "BatteryGuru: Subscriptions setter hook failed" }
     }
+
+    runCatching {
+        ::billingNullLastKnownMethods.dexMethodList.forEach { method ->
+            method.hookMethod(object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val args = param.args ?: return
+                    for (i in args.indices) {
+                        if (args[i] is Boolean) args[i] = true
+                    }
+                }
+            })
+        }
+    }.onFailure {
+        PatcherLog.info(it) { "BatteryGuru: billingNullLastKnownMethods skipped" }
+    }
 }
 
 val DisableAds = patch(
@@ -229,6 +268,49 @@ val DisableAds = patch(
         ::gmsAvailabilityMethod.hookMethod(XC_MethodReplacement.returnConstant(0))
     }.onFailure {
         PatcherLog.info(it) { "BatteryGuru: gmsAvailabilityMethod skipped" }
+    }
+
+    // Next-Gen Google Mobile Ads SDK (com.google.android.libraries.ads.mobile.sdk) used in v2.5.1+
+    runCatching {
+        ::nextGenMobileAdsInitMethods.dexMethodList.forEach { m ->
+            if (m.returnTypeName == "void") {
+                m.hookMethod(XC_MethodReplacement.DO_NOTHING)
+            } else {
+                m.hookMethod(object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        param.result = when (m.returnTypeName) {
+                            "boolean" -> false
+                            "int" -> 0
+                            "long" -> 0L
+                            else -> null
+                        }
+                    }
+                })
+            }
+        }
+    }.onFailure {
+        PatcherLog.info(it) { "BatteryGuru: nextGenMobileAdsInitMethods skipped" }
+    }
+
+    runCatching {
+        ::nextGenAdUnitIdCheckMethods.dexMethodList.forEach { m ->
+            if (m.returnTypeName == "void") {
+                m.hookMethod(XC_MethodReplacement.DO_NOTHING)
+            }
+        }
+    }.onFailure {
+        PatcherLog.info(it) { "BatteryGuru: nextGenAdUnitIdCheckMethods skipped" }
+    }
+
+    runCatching {
+        val adActivity = classLoader.loadClass("com.google.android.libraries.ads.mobile.sdk.common.AdActivity")
+        XposedBridge.hookAllMethods(adActivity, "onCreate", object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                (param.thisObject as? android.app.Activity)?.finish()
+            }
+        })
+    }.onFailure {
+        PatcherLog.info(it) { "BatteryGuru: Next-Gen AdActivity hook skipped" }
     }
 
     listOf(
