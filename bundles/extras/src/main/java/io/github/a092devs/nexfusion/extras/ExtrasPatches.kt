@@ -166,7 +166,7 @@ class ExtrasPatches : PatchBundle {
                 appName = "Telegram",
                 packageName = "org.telegram.messenger",
                 patches = TelegramPatches,
-                targets = listOf(AppTarget("13.4.5")),
+                targets = listOf(AppTarget("13.4.6")),
             ),
             AppPatchInfo(
                 appName = "Telegram Web",

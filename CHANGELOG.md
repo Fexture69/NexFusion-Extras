@@ -4,6 +4,11 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.65
+
+- **Telegram**
+  - Updated supported Play Store Telegram (`org.telegram.messenger`) target version to `13.4.6`.
+
 ## 1.0.64
 
 - **Telegram**
