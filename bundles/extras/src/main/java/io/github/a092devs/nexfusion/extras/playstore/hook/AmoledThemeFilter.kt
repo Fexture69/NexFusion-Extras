@@ -23,14 +23,16 @@ import io.github.a092devs.nexfusion.compat.XposedHelpers
 internal object AmoledThemeFilter {
     fun install(appContext: Application) {
         fun isNightMode(res: Resources? = appContext.resources): Boolean {
-            val r = res ?: appContext.resources
-            return (r.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
+            return runCatching {
+                val r = res ?: appContext.resources ?: return false
+                (r.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+            }.getOrDefault(false)
         }
 
         XposedBridge.hookAllMethods(
             Activity::class.java,
-            "onCreate",
+            "onPostCreate",
             object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val activity = param.thisObject as? Activity ?: return
@@ -45,6 +47,61 @@ internal object AmoledThemeFilter {
                 }
             },
         )
+
+        runCatching {
+            val paintSetColorInt = XposedHelpers.findMethodExact(
+                Paint::class.java,
+                "setColor",
+                Int::class.javaPrimitiveType,
+            )
+            XposedBridge.hookMethod(
+                paintSetColorInt,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        if (!isNightMode()) return
+                        val color = param.args[0] as? Int ?: return
+                        val mapped = mapOpaqueDarkSurface(color) ?: return
+                        param.args[0] = mapped
+                    }
+                },
+            )
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val paintSetColorLong = XposedHelpers.findMethodExact(
+                    Paint::class.java,
+                    "setColor",
+                    Long::class.javaPrimitiveType,
+                )
+                XposedBridge.hookMethod(
+                    paintSetColorLong,
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            if (!isNightMode()) return
+                            val colorLong = param.args[0] as? Long ?: return
+                            if (!Color.isSrgb(colorLong)) return
+                            val mapped = mapOpaqueDarkSurface(Color.toArgb(colorLong)) ?: return
+                            param.args[0] = Color.pack(mapped)
+                        }
+                    },
+                )
+            }
+        }
+
+        runCatching {
+            XposedBridge.hookAllConstructors(
+                ColorDrawable::class.java,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        if (!isNightMode()) return
+                        val color = param.args.firstOrNull() as? Int ?: return
+                        val mapped = mapDarkSurface(color)
+                        if (mapped != color) param.args[0] = mapped
+                    }
+                },
+            )
+        }
 
         XposedBridge.hookMethod(
             XposedHelpers.findMethodExact(
@@ -135,6 +192,18 @@ internal object AmoledThemeFilter {
         }
 
         PatcherLog.info { "PlayStore: AmoledThemeFilter installed" }
+    }
+
+    private fun mapOpaqueDarkSurface(color: Int): Int? {
+        if ((color ushr 24) != 0xFF) return null
+        val r = (color ushr 16) and 0xFF
+        val g = (color ushr 8) and 0xFF
+        val b = color and 0xFF
+        val max = maxOf(r, g, b)
+        if (max == 0 || max > 52) return null
+        val min = minOf(r, g, b)
+        if (max - min > 14) return null
+        return Color.BLACK
     }
 
     private fun mapDarkSurface(color: Int): Int {

@@ -258,6 +258,11 @@ class ExtrasPatches : PatchBundle {
                 ),
             ),
             AppPatchInfo(
+                appName = "Nagram X Turbo",
+                packageName = "nu.gpu.nagramxturbo",
+                patches = TelegramPatches,
+            ),
+            AppPatchInfo(
                 appName = "Momogram",
                 packageName = "nekox.messenger.broken",
                 patches = TelegramPatches,

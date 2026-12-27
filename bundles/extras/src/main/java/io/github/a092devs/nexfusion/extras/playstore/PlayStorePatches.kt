@@ -66,6 +66,7 @@ private object PlayStoreRuntime {
     private val accountMenuHooksInstalled = AtomicBoolean(false)
     private val searchSortHooksInstalled = AtomicBoolean(false)
     private val amoledHooksInstalled = AtomicBoolean(false)
+    private val nullUiModelGuardInstalled = AtomicBoolean(false)
 
     private var cachedCoreTargets: Pair<TargetCache.Key, ResolvedTargets.Resolved>? = null
     private var cachedOptionalTargets: OptionalTargets? = null
@@ -316,12 +317,76 @@ private object PlayStoreRuntime {
     }
 
     fun ensureAccountMenuHooks(appContext: Application, classLoader: ClassLoader) {
+        installNullUiModelGuard(appContext, classLoader)
         if (!accountMenuHooksInstalled.compareAndSet(false, true)) return
         val targets = resolveOptionalTargets(appContext, setOf(OptionalGroup.ACCOUNT_MENU))?.accountMenu ?: return
         runCatching {
             AccountMenuFilter.install(appContext, classLoader, ::currentSettings, targets)
         }.onFailure {
             PatcherLog.error(it) { "PlayStore: AccountMenuFilter failed" }
+        }
+    }
+
+    /**
+     * Guards Play Store 55.x's `UI_MODEL_RECEIVED` coroutine FlowCollector against a null Triple
+     * emission during account switching / swipe-down (which throws NPE on `Triple.first`).
+     * Resolved dynamically via DexKit string search — no hardcoded obfuscated class names.
+     */
+    private fun installNullUiModelGuard(appContext: Application, classLoader: ClassLoader) {
+        if (!nullUiModelGuardInstalled.compareAndSet(false, true)) return
+        runCatching {
+            val baseApk = appContext.applicationInfo.sourceDir ?: return
+            org.luckypray.dexkit.DexKitBridge.create(baseApk).use { bridge ->
+                val matches = bridge.findMethod {
+                    matcher {
+                        usingStrings("UI_MODEL_RECEIVED")
+                        paramCount(2)
+                        returnType("java.lang.Object")
+                    }
+                }
+                for (m in matches) {
+                    val method = runCatching { m.getMethodInstance(classLoader) }.getOrNull() ?: continue
+                    io.github.a092devs.nexfusion.compat.XposedBridge.hookMethod(
+                        method,
+                        object : io.github.a092devs.nexfusion.compat.XC_MethodHook() {
+                            override fun beforeHookedMethod(param: MethodHookParam) {
+                                if (param.args.getOrNull(0) == null) {
+                                    PatcherLog.info { "PlayStore: skipped null UI_MODEL_RECEIVED emission on account switch" }
+                                    param.result = null
+                                }
+                            }
+                        },
+                    )
+                }
+                if (matches.isNotEmpty()) {
+                    PatcherLog.info { "PlayStore: installed null UI_MODEL_RECEIVED guard (${matches.size} method(s))" }
+                }
+
+                // Also guard the Compose renderer method (aehg.L pattern) that calls
+                // Object.getClass() on a null UI model when opening external/browser links.
+                val composeMatches = bridge.findMethod {
+                    matcher {
+                        paramCount(5)
+                        returnType("void")
+                        usingNumbers(0x20b7ec74)
+                    }
+                }
+                for (cm in composeMatches) {
+                    val m = runCatching { cm.getMethodInstance(classLoader) }.getOrNull() ?: continue
+                    io.github.a092devs.nexfusion.compat.XposedBridge.hookMethod(
+                        m,
+                        object : io.github.a092devs.nexfusion.compat.XC_MethodHook() {
+                            override fun beforeHookedMethod(param: MethodHookParam) {
+                                if (param.args.getOrNull(0) == null) {
+                                    param.result = null
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }.onFailure {
+            PatcherLog.info(it) { "PlayStore: null UI_MODEL_RECEIVED guard skipped" }
         }
     }
 }

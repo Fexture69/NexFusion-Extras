@@ -4,6 +4,15 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.64
+
+- **Telegram**
+  - Added support for **Nagram X Turbo** (`nu.gpu.nagramxturbo`).
+- **Google Play Store**
+  - Fixed a crash when switching accounts or swiping down (`UI_MODEL_RECEIVED` null emission guard).
+  - Fixed a crash when opening Play Store links from external apps or browsers.
+  - Improved AMOLED Black theme coverage across dark surfaces and drawables.
+
 ## 1.0.63
 
 - **Telegram**
