@@ -216,6 +216,7 @@ private object CrunchyrollRuntime {
                 }
                 if (clsName.contains("BottomBar", ignoreCase = true) || clsName.contains("MobileMainActivity", ignoreCase = true)) {
                     CrunchyrollGlassHelpers.attachFloatingNavBar(activity, decor)
+                    CrunchyrollGlassHelpers.showComposeFloatingNavBar(activity)
                 }
             }
         }

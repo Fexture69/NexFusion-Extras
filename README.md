@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/a092devs/NexFusion-Extras/releases"><img src="https://img.shields.io/github/v/release/a092devs/NexFusion-Extras?style=flat&color=1f6feb&labelColor=21262d&logo=github&label=Release" alt="Latest Release" /></a>
     <a href="https://github.com/a092devs/NexFusion-Extras/releases"><img src="https://img.shields.io/github/downloads/a092devs/NexFusion-Extras/total?style=flat&color=238636&labelColor=21262d&logo=github&label=Downloads" alt="Total Downloads" /></a>
-    <img src="https://img.shields.io/badge/Targets-29%20App%20Families-238636?style=flat&labelColor=21262d" alt="Targets: 29 App Families" />
+    <img src="https://img.shields.io/badge/Targets-30%20App%20Families-238636?style=flat&labelColor=21262d" alt="Targets: 30 App Families" />
     <a href="https://t.me/NexFusion"><img src="https://img.shields.io/badge/Telegram%20Channel-@NexFusion-2f81f7?style=flat&labelColor=21262d&logo=telegram&logoColor=white" alt="Telegram Channel" /></a>
     <a href="https://t.me/a092devs"><img src="https://img.shields.io/badge/Telegram-@a092devs-2f81f7?style=flat&labelColor=21262d&logo=telegram&logoColor=white" alt="Telegram Support" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-d29922?style=flat&labelColor=21262d" alt="GPL-3.0" /></a>
@@ -16,7 +16,7 @@
 
 ## What is this?
 
-**NexFusion Extras** adds patches for 29 additional app families to **[NexFusion](https://github.com/a092devs/NexFusion)**.
+**NexFusion Extras** adds patches for 30 additional app families to **[NexFusion](https://github.com/a092devs/NexFusion)**.
 You don't need to install files manually — **NexFusion** downloads and updates this bundle directly inside the app.
 
 - **Keep official apps:** Your apps stay untouched and can still be updated from the Google Play Store.
@@ -72,7 +72,7 @@ You don't need to install files manually — **NexFusion** downloads and updates
 </details>
 
 <details>
-<summary><b>Utilities, Productivity & Sports (15 Apps)</b> — <i>1.1.1.1, 1DM, Adobe Scan, Alarmy, APKMirror Installer, Battery Guru, Google Play Store, Heart Rate Monitor, MacroDroid, NokoPrint, Proton VPN, Pydroid 3, ReadEra, SofaScore, WPS Office</i></summary>
+<summary><b>Utilities, Productivity & Sports (16 Apps)</b> — <i>1.1.1.1, 1DM, Adobe Scan, Alarmy, APKMirror Installer, Battery Guru, Google Play Store, Heart Rate Monitor, MacroDroid, NokoPrint, Proton VPN, Pydroid 3, ReadEra, SofaScore, TDM, WPS Office</i></summary>
 <br>
 
 | App | Package | What's Included |
@@ -91,6 +91,7 @@ You don't need to install files manually — **NexFusion** downloads and updates
 | **Pydroid 3** | `ru.iiec.pydroid3` | Unlock Premium features, AMOLED dark theme |
 | **ReadEra** | `org.readera` | Remove upgrade prompts, keep background TTS active |
 | **SofaScore** | `com.sofascore.results` | Remove ads, unlock VIP/Pro features, customize feed & layout |
+| **TDM** | `com.tdm.manager` | Unlock Premium, remove ads, disable telemetry, strict TLS |
 | **WPS Office** | `cn.wps.moffice_eng` | Unlock Premium & VIP features |
 
 </details>
@@ -110,7 +111,7 @@ Output `.nxb` bundle: `bundles/extras/build/outputs/bundle/`
 ## Upstream Credits
 
 <details>
-<summary><b>View Upstream & Open-Source Credits</b> — <i>Frameworks & 17 Ported App Sources</i></summary>
+<summary><b>View Upstream & Open-Source Credits</b> — <i>Frameworks & 18 Ported App Sources</i></summary>
 <br>
 
 NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches ported from the community. We gratefully acknowledge every upstream project and contributor:
@@ -133,6 +134,7 @@ NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches p
 | **Proton VPN** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) |
 | **ReadEra** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) |
 | **SofaScore** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
+| **TDM** | [WaggBR/Wagg13Patch_Morphe](https://github.com/WaggBR/Wagg13Patch_Morphe) |
 | **Truecaller** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
 | **WPS Office** | [HaiGH-Space/morphe-patches](https://github.com/HaiGH-Space/morphe-patches) |
 | **X (Twitter)** | [crimera/piko](https://github.com/crimera/piko) |

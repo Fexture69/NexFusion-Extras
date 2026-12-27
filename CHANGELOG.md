@@ -4,6 +4,12 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.67
+
+- **TDM (`2.2.4`)**: Added **Unlock Premium**, **Remove ads**, **Disable telemetry**, and **Strict TLS**.
+- **Crunchyroll**: Added **Dub / Sub** availability indicators on episode thumbnails and Next Episode cards, fixed 3-button/2-button nav bar overlap, fixed floating navbar disappearing after returning to Home, and fixed scrolled episode styling and scrolling lag.
+- **Google Play Store**: Fixed system back-gesture exit not closing the app.
+
 ## 1.0.66
 
 - **Crunchyroll (`3.132.2`)**

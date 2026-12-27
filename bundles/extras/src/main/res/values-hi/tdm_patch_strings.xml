@@ -1,0 +1,4 @@
+<resources>
+    <string name="patch_name_strict_tls">सख्त TLS</string>
+    <string name="patch_desc_strict_tls">TLS 1.3 को लागू करता है और पुराने संस्करण में डाउनग्रेड रोकता है।</string>
+</resources>

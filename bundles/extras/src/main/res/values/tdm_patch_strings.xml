@@ -1,0 +1,4 @@
+<resources>
+    <string name="patch_name_strict_tls">Strict TLS</string>
+    <string name="patch_desc_strict_tls">Enforces TLS 1.3 and disables downgrade fallback.</string>
+</resources>

@@ -25,6 +25,7 @@ import io.github.a092devs.nexfusion.extras.pulseapp.PulseAppPatches
 import io.github.a092devs.nexfusion.extras.pydroid3.Pydroid3Patches
 import io.github.a092devs.nexfusion.extras.readera.ReadEraPatches
 import io.github.a092devs.nexfusion.extras.sofascore.SofascorePatches
+import io.github.a092devs.nexfusion.extras.tdm.TdmPatches
 import io.github.a092devs.nexfusion.extras.telegram.TelegramPatches
 import io.github.a092devs.nexfusion.extras.tiktok.TikTokLitePatches
 import io.github.a092devs.nexfusion.extras.tiktok.TikTokPatches
@@ -155,6 +156,12 @@ class ExtrasPatches : PatchBundle {
                 packageName = "idm.internet.download.manager",
                 patches = IDMPatches,
                 targets = listOf(AppTarget("20.0")),
+            ),
+            AppPatchInfo(
+                appName = "TDM",
+                packageName = "com.tdm.manager",
+                patches = TdmPatches,
+                targets = listOf(AppTarget("2.2.4")),
             ),
             AppPatchInfo(
                 appName = "Facebook",

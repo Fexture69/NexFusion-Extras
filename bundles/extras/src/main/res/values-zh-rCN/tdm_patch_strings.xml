@@ -1,0 +1,4 @@
+<resources>
+    <string name="patch_name_strict_tls">严格 TLS</string>
+    <string name="patch_desc_strict_tls">强制使用 TLS 1.3 并禁用降级回退。</string>
+</resources>

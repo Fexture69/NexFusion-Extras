@@ -1,0 +1,4 @@
+<resources>
+    <string name="patch_name_strict_tls">TLS صارم</string>
+    <string name="patch_desc_strict_tls">يفرض استخدام TLS 1.3 ويعطّل الرجوع إلى إصدارات أقدم.</string>
+</resources>

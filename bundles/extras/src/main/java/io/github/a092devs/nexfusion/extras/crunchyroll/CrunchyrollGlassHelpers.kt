@@ -46,6 +46,23 @@ internal object CrunchyrollGlassHelpers {
     private const val BRAND_ORANGE = 0xFFF47521.toInt()
     private val styledViews = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val wiredRoots = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val wiredRecyclerViews = Collections.newSetFromMap(WeakHashMap<ViewGroup, Boolean>())
+    private const val TAG_GLASS_CARD_STYLED = 0x7F0B7820
+
+    private fun wireRecyclerViewStyling(
+        rv: ViewGroup,
+        styleCard: (ViewGroup, View) -> Unit,
+    ) {
+        if (!wiredRecyclerViews.add(rv)) return
+        rv.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: View?, child: View?) {
+                if (child != null) {
+                    child.post { styleCard(rv, child) }
+                }
+            }
+            override fun onChildViewRemoved(parent: View?, child: View?) {}
+        })
+    }
 
     fun dp(ctx: Context, v: Float): Int = (v * ctx.resources.displayMetrics.density).toInt()
     fun dpf(ctx: Context, v: Float): Float = v * ctx.resources.displayMetrics.density
@@ -251,12 +268,19 @@ internal object CrunchyrollGlassHelpers {
             return
         }
         if (root is ViewGroup && name.contains("RecyclerView", ignoreCase = true)) {
-            for (i in 0 until root.childCount) {
-                val card = root.getChildAt(i)
+            val styleCard: (ViewGroup, View) -> Unit = { rv, card ->
                 if (card.visibility == View.VISIBLE && card is ViewGroup && hasImageAndText(card)) {
-                    applyGlowCard(ctx, card, 18f, 12f, 4f, 12f, 10f)
-                    clearInnerDarkBackgrounds(card)
+                    if (card.getTag(TAG_GLASS_CARD_STYLED) != 1) {
+                        applyGlowCard(ctx, card, 18f, 12f, 4f, 12f, 10f)
+                        clearInnerDarkBackgrounds(card)
+                        card.setTag(TAG_GLASS_CARD_STYLED, 1)
+                    }
+                    CrunchyrollDubSubBadges.updateNextEpisodeLangLabel(ctx, rv, card)
                 }
+            }
+            wireRecyclerViewStyling(root, styleCard)
+            for (i in 0 until root.childCount) {
+                styleCard(root, root.getChildAt(i))
             }
             return
         }
@@ -346,14 +370,22 @@ internal object CrunchyrollGlassHelpers {
                 applyGlowCard(ctx, root, 18f, 12f, 4f, 14f, 10f)
                 clearInnerDarkBackgrounds(root)
             } else if (name.contains("RecyclerView", ignoreCase = true)) {
-                for (i in 0 until root.childCount) {
-                    val item = root.getChildAt(i)
-                    if (item.visibility == View.VISIBLE && item is ViewGroup && item.height >= dp(ctx, 72f)) {
-                        if (hasImageAndText(item)) {
+                val styleItem: (ViewGroup, View) -> Unit = { rv, item ->
+                    if (item.visibility == View.VISIBLE && item is ViewGroup &&
+                        (item.height == 0 || item.height >= dp(ctx, 72f)) &&
+                        hasImageAndText(item)
+                    ) {
+                        if (item.getTag(TAG_GLASS_CARD_STYLED) != 1) {
                             applyGlowCard(ctx, item, 18f, 12f, 4f, 12f, 10f)
                             clearInnerDarkBackgrounds(item)
+                            item.setTag(TAG_GLASS_CARD_STYLED, 1)
                         }
+                        CrunchyrollDubSubBadges.updateEpisodeDubSubIndicator(rv, item)
                     }
+                }
+                wireRecyclerViewStyling(root, styleItem)
+                for (i in 0 until root.childCount) {
+                    styleItem(root, root.getChildAt(i))
                 }
                 return
             }
@@ -676,6 +708,18 @@ internal object CrunchyrollGlassHelpers {
             } else {
                 0
             }
+            val threeBtnNavInset = if (navBottomInset > dp(ctx, 24f)) {
+                runCatching {
+                    val mode = android.provider.Settings.Secure.getInt(ctx.contentResolver, "navigation_mode", -1)
+                    if (mode == 0 || mode == 1) navBottomInset else 0
+                }.getOrDefault(0)
+            } else {
+                0
+            }
+            if (threeBtnNavInset > 0 && content.paddingBottom < threeBtnNavInset) {
+                content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, threeBtnNavInset)
+                runCatching { activity.window?.navigationBarColor = Color.BLACK }
+            }
             val lp = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(ctx, 62f),
@@ -683,7 +727,7 @@ internal object CrunchyrollGlassHelpers {
             ).apply {
                 leftMargin = dp(ctx, 16f)
                 rightMargin = dp(ctx, 16f)
-                bottomMargin = navBottomInset + dp(ctx, 10f)
+                bottomMargin = (if (threeBtnNavInset > 0) 0 else navBottomInset) + dp(ctx, 10f)
             }
             content.addView(pill, lp)
         }
@@ -776,5 +820,13 @@ internal object CrunchyrollGlassHelpers {
     fun hideComposeFloatingNavBar(activity: Activity) {
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         content.findViewWithTag<View>(TAG_COMPOSE_NAVBAR)?.visibility = View.GONE
+    }
+
+    fun showComposeFloatingNavBar(activity: Activity) {
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        content.findViewWithTag<View>(TAG_COMPOSE_NAVBAR)?.let { pill ->
+            pill.visibility = View.VISIBLE
+            pill.bringToFront()
+        }
     }
 }

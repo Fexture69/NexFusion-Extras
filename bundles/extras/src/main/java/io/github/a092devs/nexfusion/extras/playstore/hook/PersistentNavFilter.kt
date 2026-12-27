@@ -15,6 +15,7 @@ import android.os.SystemClock
 import io.github.a092devs.nexfusion.PatcherLog
 import io.github.a092devs.nexfusion.compat.XC_MethodHook
 import io.github.a092devs.nexfusion.compat.XposedBridge
+import io.github.a092devs.nexfusion.compat.XposedHelpers
 import io.github.a092devs.nexfusion.extras.playstore.full.PersistentNavTargets
 import io.github.a092devs.nexfusion.extras.playstore.settings.prefs.FilterSettings
 import io.github.a092devs.nexfusion.extras.playstore.settings.prefs.FilterSwitch
@@ -358,6 +359,39 @@ object PersistentNavFilter {
                     }
                 },
             )
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val hookedCallbacks = java.util.Collections.synchronizedSet(HashSet<String>())
+                val dispatcherCls = XposedHelpers.findClassIfExists(
+                    "android.window.WindowOnBackInvokedDispatcher",
+                    classLoader,
+                )
+                if (dispatcherCls != null) {
+                    XposedBridge.hookAllMethods(
+                        dispatcherCls,
+                        "registerOnBackInvokedCallback",
+                        object : XC_MethodHook() {
+                            override fun beforeHookedMethod(param: MethodHookParam) {
+                                val cb = param.args.firstOrNull {
+                                    it is android.window.OnBackInvokedCallback
+                                } ?: return
+                                val cls = cb.javaClass
+                                if (!hookedCallbacks.add(cls.name)) return
+                                XposedBridge.hookAllMethods(
+                                    cls,
+                                    "onBackInvoked",
+                                    object : XC_MethodHook() {
+                                        override fun beforeHookedMethod(p: MethodHookParam) {
+                                            if (resumedMain.get()?.get() != null) {
+                                                lastBackPressMs.set(SystemClock.elapsedRealtime())
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 
