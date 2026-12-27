@@ -4,6 +4,11 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.66
+
+- **Crunchyroll (`3.132.2`)**
+  - Fixed **Skip animated splash** not skipping the startup splash video on newer Crunchyroll versions by handling the new `SplashVideoViewModel` startup flow in addition to `LegacyStartupActivity`.
+
 ## 1.0.65
 
 - **Telegram**

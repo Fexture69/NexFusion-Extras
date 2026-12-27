@@ -190,6 +190,16 @@ internal object AnimatedSplashViewModelConstructorFingerprint : Fingerprint(
     filters = listOf(string("playbackProvider")),
 )
 
+internal object SplashVideoViewModelConstructorFingerprint : Fingerprint(
+    name = "<init>",
+    returnType = "V",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    filters = listOf(
+        string("startup_splash_video_played"),
+        string("saveSplashVideoState(Landroidx/lifecycle/SavedStateHandle;Lcom/ellation/crunchyroll/startup/presentation/model/SplashVideoUiState;)V"),
+    ),
+)
+
 internal object RazorPayPreloadFingerprint : Fingerprint(
     returnType = "V",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),

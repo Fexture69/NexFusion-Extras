@@ -177,6 +177,35 @@ val CrunchyrollSkipAnimatedSplash = crunchyrollFeature(
     }.onFailure { PatcherLog.info(it) { "Crunchyroll: SkipAnimatedSplash hook failed" } }
 
     runCatching {
+        val savedStateHooked = AtomicBoolean(false)
+        SplashVideoViewModelConstructorFingerprint.hookMethod {
+            before { param ->
+                if (!savedStateHooked.compareAndSet(false, true)) return@before
+                val savedStateHandle = param.args.firstOrNull {
+                    it != null && it.javaClass.name.startsWith("androidx.lifecycle.")
+                } ?: return@before
+                for (m in savedStateHandle.javaClass.declaredMethods) {
+                    if (m.parameterCount == 1 &&
+                        m.parameterTypes[0] == String::class.java &&
+                        m.returnType == Any::class.java
+                    ) {
+                        XposedBridge.hookMethod(
+                            m,
+                            object : XC_MethodHook() {
+                                override fun beforeHookedMethod(p: MethodHookParam) {
+                                    if (p.args.firstOrNull() == "startup_splash_video_played") {
+                                        p.result = java.lang.Boolean.TRUE
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }.onFailure { PatcherLog.info(it) { "Crunchyroll: SplashVideoViewModel hook failed" } }
+
+    runCatching {
         RazorPayPreloadFingerprint.hookMethod {
             before { it.result = null }
         }
@@ -186,6 +215,7 @@ val CrunchyrollSkipAnimatedSplash = crunchyrollFeature(
         val splashCls = listOf(
             "com.ellation.crunchyroll.startup.presentation.AnimatedSplashActivity",
             "com.ellation.crunchyroll.presentation.startup.AnimatedSplashActivity",
+            "com.ellation.crunchyroll.presentation.startup.LegacyStartupActivity",
         ).firstNotNullOfOrNull { runCatching { classLoader.loadClass(it) }.getOrNull() }
         if (splashCls != null) {
             XposedBridge.hookAllMethods(
