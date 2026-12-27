@@ -4,6 +4,10 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.68
+
+- **WhatsApp**: Added a set of new experimental features (online/status/message-read/status-deleted toasts, online dot indicator, status expiration timer, custom timestamps, double-tap to react, custom voice speed, HD voice notes, video note & cover photo downloaders, per-contact custom privacy, custom DPI, and more). Many of these are experimental and may not work on all WhatsApp versions yet — we will fix them as users report issues. Also added ban warnings on high-risk toggles, red deleted status/message icons, fixed the `"edited"` text false-positive, and enabled automatic alphabetical sorting in settings.
+
 ## 1.0.67
 
 - **TDM (`2.2.4`)**: Added **Unlock Premium**, **Remove ads**, **Disable telemetry**, and **Strict TLS**.

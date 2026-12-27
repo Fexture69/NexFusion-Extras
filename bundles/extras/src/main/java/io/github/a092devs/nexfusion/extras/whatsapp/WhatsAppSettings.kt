@@ -867,6 +867,7 @@ internal object WhatsAppSettingsInjector {
             current: Boolean,
             isFirst: Boolean = false,
             details: String? = null,
+            banWarning: Boolean = false,
             subLabel: (() -> String)? = null,
             onSubClick: ((refresh: () -> Unit) -> Unit)? = null,
             onChange: (Boolean) -> Unit,
@@ -902,6 +903,15 @@ internal object WhatsAppSettingsInjector {
                 textSize = 12f
                 setTextColor(textSecondary)
             })
+            if (banWarning) {
+                textCol.addView(TextView(ctx).apply {
+                    text = "\u26A0\uFE0F May lead to ban \u2014 use at your own risk"
+                    textSize = 11.5f
+                    setTypeface(Typeface.DEFAULT_BOLD)
+                    setTextColor(0xFFE5A93B.toInt())
+                    setPadding(0, dp(ctx, 2f), 0, 0)
+                })
+            }
             var refreshChip: (() -> Unit)? = null
             if (subLabel != null && onSubClick != null) {
                 val chip = TextView(ctx).apply {
@@ -947,27 +957,6 @@ internal object WhatsAppSettingsInjector {
             card.addView(row)
             cardToSection[card]?.rows?.add(Triple(row, divider, "$title $subtitle $infoText $key".lowercase(Locale.ROOT)))
             return refreshChip
-        }
-
-        sections.sortBy { it.headerView.text.toString().lowercase(Locale.ROOT) }
-        for (sec in sections) {
-            list.removeView(sec.headerView)
-            list.removeView(sec.card)
-            list.addView(sec.headerView)
-            list.addView(sec.card)
-            val sortedRows = sec.rows.sortedBy { it.third }
-            sec.rows.clear()
-            sec.card.removeAllViews()
-            sortedRows.forEachIndexed { idx, (row, _, searchable) ->
-                val div = if (idx > 0) {
-                    View(ctx).apply {
-                        setBackgroundColor(dividerColor)
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 1f).coerceAtLeast(1))
-                    }.also { sec.card.addView(it) }
-                } else null
-                sec.card.addView(row)
-                sec.rows.add(Triple(row, div, searchable))
-            }
         }
 
         searchBox.addTextChangedListener(object : android.text.TextWatcher {
@@ -1264,16 +1253,16 @@ internal object WhatsAppSettingsInjector {
         addRow(privacyCard, "dnd_mode", "DND mode", "Block WhatsApp traffic without turning off device internet", WhatsAppExtraPrivacyFlags.dndMode, details = "Pauses WhatsApp's message handler inside the app so messages are not sent or received while your device stays online. Restart WhatsApp if an active connection is already open.") {
             WhatsAppExtraPrivacyFlags.dndMode = it
         }
-        addRow(privacyCard, "freeze_last_seen", str(R.string.wa_title_freeze_last_seen, "Freeze last seen"), str(R.string.wa_desc_freeze_last_seen, "Stops presence updates (may make chat last seen stale)"), WhatsAppPrivacyState.freezeLastSeen, details = "Blocks outgoing last-seen updates so your timestamp stays frozen. Note: WhatsApp may also stop showing live last-seen updates for others while active.") {
+        addRow(privacyCard, "freeze_last_seen", str(R.string.wa_title_freeze_last_seen, "Freeze last seen"), str(R.string.wa_desc_freeze_last_seen, "Stops presence updates (may make chat last seen stale)"), WhatsAppPrivacyState.freezeLastSeen, details = "Blocks outgoing last-seen updates so your timestamp stays frozen. Warning: altering presence behavior may trigger account flags or a ban — use at your own risk.", banWarning = true) {
             WhatsAppPrivacyState.freezeLastSeen = it
         }
-        addRow(privacyCard, "ghost_mode", str(R.string.wa_title_ghost_mode, "Ghost mode"), str(R.string.wa_desc_ghost_mode, "Hide typing, read ticks, status views & delivery ticks"), WhatsAppPrivacyState.ghostMode, details = "Master stealth switch: suppresses outgoing read ticks, played receipts, delivery ticks, typing/recording indicators, and status view receipts all at once.") {
+        addRow(privacyCard, "ghost_mode", str(R.string.wa_title_ghost_mode, "Ghost mode"), str(R.string.wa_desc_ghost_mode, "Hide typing, read ticks, status views & delivery ticks"), WhatsAppPrivacyState.ghostMode, details = "Master stealth switch: suppresses outgoing read ticks, played receipts, delivery ticks, typing/recording indicators, and status view receipts all at once. Warning: heavy stanza suppression may lead to a ban — use at your own risk.", banWarning = true) {
             WhatsAppPrivacyState.ghostMode = it
         }
         addRow(privacyCard, "hide_archived", "Hide archived chats", "Hide the Archived row from the chat list", WhatsAppExtraPrivacyFlags.hideArchived, details = "Collapses the Archived chats banner row from the top/bottom of your main chat list.") {
             WhatsAppExtraPrivacyFlags.hideArchived = it
         }
-        addRow(privacyCard, "hide_delivered", str(R.string.wa_title_hide_delivered, "Hide delivered ticks"), str(R.string.wa_desc_hide_delivered, "Suppress outgoing delivery receipts"), WhatsAppPrivacyState.hideDelivered, details = "Drops outgoing delivery receipt stanzas so senders see a single tick until you reply or disable this option.") {
+        addRow(privacyCard, "hide_delivered", str(R.string.wa_title_hide_delivered, "Hide delivered ticks"), str(R.string.wa_desc_hide_delivered, "Suppress outgoing delivery receipts"), WhatsAppPrivacyState.hideDelivered, details = "Drops outgoing delivery receipt stanzas so senders see a single tick until you reply or disable this option. Warning: suppressing delivery acks may trigger anti-abuse checks or a ban — use at your own risk.", banWarning = true) {
             WhatsAppPrivacyState.hideDelivered = it
         }
         addRow(privacyCard, "locked_chats_privacy", "Hide locked chats entry", "Hide Locked Chats entry point from chat list", WhatsAppExtraPrivacyFlags.lockedChatsPrivacy, details = "Hides the Locked Chats entry row from the chat list so it isn't visible at a glance.") {
@@ -1291,7 +1280,19 @@ internal object WhatsAppSettingsInjector {
         addRow(privacyCard, "hide_typing", str(R.string.wa_title_hide_typing, "Hide typing & recording"), str(R.string.wa_desc_hide_typing, "Hide composing and voice recording status"), WhatsAppPrivacyState.hideTyping, details = "Stops WhatsApp from sending 'typing...' and 'recording audio...' presence indicators.") {
             WhatsAppPrivacyState.hideTyping = it
         }
-        addRow(privacyCard, "presence_indicators", "Presence alerts", "Show subtle toast when a contact becomes active", WhatsAppExtraPrivacyFlags.presenceIndicators, details = "Shows a brief toast notification (rate-limited to once every 15s) when presence packets arrive from a contact.") {
+        addRow(
+            privacyCard,
+            "custom_privacy",
+            "Per-contact custom privacy",
+            "Configure hide-read/typing/delivered per chat",
+            WhatsAppFeatureFlags.customPrivacy,
+            details = "Adds a 'Custom Privacy' option in the chat 3-dots menu and lets you manage per-contact rules here.",
+            subLabel = { "Manage \u25BE" },
+            onSubClick = { WhatsAppEnhancedHooks.showCustomPrivacyManagerDialog(ctx) },
+        ) {
+            WhatsAppFeatureFlags.customPrivacy = it
+        }
+        addRow(privacyCard, "presence_indicators", "Presence alerts", "Show subtle toast when a saved contact becomes online", WhatsAppExtraPrivacyFlags.presenceIndicators, details = "Shows a brief toast notification (rate-limited to once every 15s) when a saved contact comes online.") {
             WhatsAppExtraPrivacyFlags.presenceIndicators = it
         }
 
@@ -1341,10 +1342,10 @@ internal object WhatsAppSettingsInjector {
         ) {
             WhatsAppFeatureFlags.antiRevokeStatus = it
         }?.let { antiRevokeChipRefreshers.add(it) }
-        addRow(generalCard, "ab_props_override", "Beta AB props unlock", "Enable experimental WhatsApp feature flags", WhatsAppExtraChatFlags.abPropsOverride, details = "Overrides selected internal ABPropsManager boolean flags (experimental server-gated flags). Note: Available flags depend on your WhatsApp build; restart after toggling.") {
+        addRow(generalCard, "ab_props_override", "Beta AB props unlock", "Enable experimental WhatsApp feature flags", WhatsAppExtraChatFlags.abPropsOverride, details = "Overrides selected internal ABPropsManager boolean flags (experimental server-gated flags). Warning: forcing server-gated flags may lead to a ban — use at your own risk. Restart after toggling.", banWarning = true) {
             WhatsAppExtraChatFlags.abPropsOverride = it
         }
-        addRow(generalCard, "delete_anytime", str(R.string.wa_title_delete_anytime, "Delete for everyone anytime"), str(R.string.wa_desc_delete_anytime, "Remove the time limit for deleting messages"), WhatsAppFeatureFlags.deleteAnytime, details = "Removes WhatsApp's client-side time limit check on 'Delete for everyone' (server enforcement may still apply on very old messages).") {
+        addRow(generalCard, "delete_anytime", str(R.string.wa_title_delete_anytime, "Delete for everyone anytime"), str(R.string.wa_desc_delete_anytime, "Remove the time limit for deleting messages"), WhatsAppFeatureFlags.deleteAnytime, details = "Removes WhatsApp's client-side time limit check on 'Delete for everyone'. Warning: bypassing client time limits may lead to a ban — use at your own risk.", banWarning = true) {
             WhatsAppFeatureFlags.deleteAnytime = it
         }
         addRow(generalCard, "show_edit_history", str(R.string.wa_title_show_edit_history, "Edit history"), str(R.string.wa_desc_show_edit_history, "View previous versions of edited messages"), WhatsAppFeatureFlags.showEditHistory, details = "Records previous text whenever someone edits a message so you can inspect the edit history.") {
@@ -1402,13 +1403,40 @@ internal object WhatsAppSettingsInjector {
         addRow(generalCard, "preserve_delete_for_me", "Preserve deleted messages vault", "Back up messages locally on Delete for me", WhatsAppExtraChatFlags.preserveDeleteForMe, details = "Saves a local backup entry in nexfusion_wa_deleted_vault preferences whenever 'Delete for me' is invoked.") {
             WhatsAppExtraChatFlags.preserveDeleteForMe = it
         }
-        addRow(generalCard, "remove_forward_limit", str(R.string.wa_title_remove_forward_limit, "Remove forward limit"), str(R.string.wa_desc_remove_forward_limit, "Forward messages to more chats at once"), WhatsAppFeatureFlags.removeForwardLimit, details = "Removes the 5-chat selection cap when forwarding messages.") {
+        addRow(generalCard, "remove_forward_limit", str(R.string.wa_title_remove_forward_limit, "Remove forward limit"), str(R.string.wa_desc_remove_forward_limit, "Forward messages to more chats at once"), WhatsAppFeatureFlags.removeForwardLimit, details = "Removes the 5-chat selection cap when forwarding messages. Warning: mass forwarding can trigger WhatsApp anti-spam bans — use at your own risk.", banWarning = true) {
             WhatsAppFeatureFlags.removeForwardLimit = it
         }
         addRow(generalCard, "show_last_seen_online", str(R.string.wa_title_show_last_seen_online, "Show last seen & online"), str(R.string.wa_desc_show_last_seen_online, "Display last seen and online status on chat list"), WhatsAppFeatureFlags.showLastSeenOnline, details = "Displays contacts' last seen / online status directly on the main chat list.") {
             WhatsAppFeatureFlags.showLastSeenOnline = it
         }
-        addRow(generalCard, "spoof_play_store", str(R.string.wa_title_spoof_play_store, "Spoof Play Store installer"), str(R.string.wa_desc_spoof_play_store, "Report Google Play Store as installer source. Use at your own risk — may lead to ban"), WhatsAppFeatureFlags.spoofPlayStore, details = "Reports com.android.vending as the package installer source to WhatsApp. Use at your own risk.") {
+        addRow(generalCard, "dot_online", "Online dot indicator", "Show green dot on online contacts in chat list", WhatsAppFeatureFlags.dotOnline, details = "Displays a green dot badge on avatars of saved contacts who are currently online.") {
+            WhatsAppFeatureFlags.dotOnline = it
+        }
+        addRow(generalCard, "double_tap_reaction", "Double-tap to react", "Double-tap messages to open quick reaction", WhatsAppFeatureFlags.doubleTapReaction, details = "Double-tapping a message row triggers the quick reaction / selection menu.") {
+            WhatsAppFeatureFlags.doubleTapReaction = it
+        }
+        addRow(generalCard, "custom_time_seconds", "Show seconds in timestamps", "Display HH:mm:ss on message timestamps", WhatsAppFeatureFlags.customTimeSeconds, details = "Appends seconds to message timestamps in chats.") {
+            WhatsAppFeatureFlags.customTimeSeconds = it
+        }
+        addRow(generalCard, "custom_time_ampm", "Force 12-hour AM/PM time", "Display 12-hour AM/PM timestamps", WhatsAppFeatureFlags.customTimeAmPm, details = "Formats message timestamps using 12-hour AM/PM format.") {
+            WhatsAppFeatureFlags.customTimeAmPm = it
+        }
+        addRow(generalCard, "toast_online", "Online contact toast", "Show a toast when a saved contact comes online", WhatsAppFeatureFlags.toastOnline, details = "Displays a brief toast notification when a saved contact comes online (ignores unsaved/unknown numbers).") {
+            WhatsAppFeatureFlags.toastOnline = it
+        }
+        addRow(generalCard, "toast_viewed_status", "Status viewed toast", "Show a toast when someone views your status", WhatsAppFeatureFlags.toastViewedStatus, details = "Displays a toast notification when a contact views one of your status updates.") {
+            WhatsAppFeatureFlags.toastViewedStatus = it
+        }
+        addRow(generalCard, "toast_deleted_status", "Status deleted toast", "Show a toast when someone deletes a status", WhatsAppFeatureFlags.toastDeletedStatus, details = "Displays a toast notification with the contact's name when someone deletes their status update.") {
+            WhatsAppFeatureFlags.toastDeletedStatus = it
+        }
+        addRow(generalCard, "toast_viewed_message", "Message read toast", "Show a toast when a saved contact reads your message", WhatsAppFeatureFlags.toastViewedMessage, details = "Displays a toast notification when a saved contact reads your sent message.") {
+            WhatsAppFeatureFlags.toastViewedMessage = it
+        }
+        addRow(generalCard, "status_expiration_time", "Status expiration timer", "Show remaining time before a status expires", WhatsAppFeatureFlags.statusExpirationTime, details = "Appends the remaining 24h lifetime (e.g. '18h 20m left') to the status timestamp header.") {
+            WhatsAppFeatureFlags.statusExpirationTime = it
+        }
+        addRow(generalCard, "spoof_play_store", str(R.string.wa_title_spoof_play_store, "Spoof Play Store installer"), str(R.string.wa_desc_spoof_play_store, "Report Google Play Store as installer source"), WhatsAppFeatureFlags.spoofPlayStore, details = "Reports com.android.vending as the package installer source to WhatsApp. Use at your own risk.", banWarning = true) {
             WhatsAppFeatureFlags.spoofPlayStore = it
         }
         addRow(generalCard, "sticker_confirm", "Sticker confirmation", "Confirm before sending stickers", WhatsAppExtraChatFlags.stickerConfirm, details = "Shows a 'Send Sticker?' confirmation prompt whenever you tap a sticker in the picker.") {
@@ -1417,7 +1445,7 @@ internal object WhatsAppSettingsInjector {
         addRow(generalCard, "translate_messages", str(R.string.wa_title_translate_messages, "Translate chat & messages"), str(R.string.wa_desc_translate_messages, "Translate chats and selected messages"), WhatsAppFeatureFlags.translateMessages, details = "Adds translation support for chats and selected messages.") {
             WhatsAppFeatureFlags.translateMessages = it
         }
-        addRow(generalCard, "unlimited_pinned_chats", str(R.string.wa_title_unlimited_pinned_chats, "Unlimited pinned chats"), str(R.string.wa_desc_unlimited_pinned_chats, "Pin more than 3 chats in the chat list"), WhatsAppFeatureFlags.unlimitedPinnedChats, details = "Lifts the 3-chat limit on pinned conversations in your chat list.") {
+        addRow(generalCard, "unlimited_pinned_chats", str(R.string.wa_title_unlimited_pinned_chats, "Unlimited pinned chats"), str(R.string.wa_desc_unlimited_pinned_chats, "Pin more than 3 chats in the chat list"), WhatsAppFeatureFlags.unlimitedPinnedChats, details = "Lifts the 3-chat limit on pinned conversations in your chat list. Warning: exceeding server-side limits may lead to a ban — use at your own risk.", banWarning = true) {
             WhatsAppFeatureFlags.unlimitedPinnedChats = it
         }
         addRow(generalCard, "voice_note_transcript", "Voice note transcription", "Enable voice note transcription feature flags", WhatsAppExtraChatFlags.voiceNoteTranscript, details = "Enables WhatsApp's built-in voice note transcription AB props (requires language model download inside WhatsApp Settings → Chats → Voice message transcripts).") {
@@ -1425,7 +1453,19 @@ internal object WhatsAppSettingsInjector {
         }
 
         val mediaCard = addSection(str(R.string.wa_section_media, "Media & Downloads"))
-        addRow(mediaCard, "audio_to_sticker", str(R.string.wa_title_audio_to_sticker, "Add audio to sticker"), str(R.string.wa_desc_audio_to_sticker, "Enable WhatsApp hidden audio sticker creation & playback"), WhatsAppFeatureFlags.audioToSticker, isFirst = true, details = "Enables WhatsApp's hidden audio sticker creation and playback flags. Restart WhatsApp after toggling.") {
+        addRow(mediaCard, "voice_note_high_quality", "HD voice note quality", "Record voice notes at 48 kHz / 128 kbps Opus", WhatsAppFeatureFlags.voiceNoteHighQuality, isFirst = true, details = "Boosts OpusRecorderConfig sample rate and bitrate for clearer outgoing voice notes.") {
+            WhatsAppFeatureFlags.voiceNoteHighQuality = it
+        }
+        addRow(mediaCard, "audio_speed_control", "Custom voice note speed", "Long-press 1×/2× badge to set custom speed (0.5×–3.0×)", WhatsAppFeatureFlags.audioSpeedControl, details = "Long-press the voice note playback speed pill to choose any custom speed from 0.5× to 3.0×.") {
+            WhatsAppFeatureFlags.audioSpeedControl = it
+        }
+        addRow(mediaCard, "download_video_note", "Video note downloader", "Show download icon on circular video notes", WhatsAppFeatureFlags.downloadVideoNote, details = "Adds a download button next to circular video notes to save them to Downloads/NexFusion/WhatsApp/VideoNotes.") {
+            WhatsAppFeatureFlags.downloadVideoNote = it
+        }
+        addRow(mediaCard, "download_cover_photo", "Cover photo downloader", "Save contact/profile cover photos", WhatsAppFeatureFlags.downloadCoverPhoto, details = "Adds a Save Cover button in the cover photo viewer toolbar.") {
+            WhatsAppFeatureFlags.downloadCoverPhoto = it
+        }
+        addRow(mediaCard, "audio_to_sticker", str(R.string.wa_title_audio_to_sticker, "Add audio to sticker"), str(R.string.wa_desc_audio_to_sticker, "Enable WhatsApp hidden audio sticker creation & playback"), WhatsAppFeatureFlags.audioToSticker, details = "Enables WhatsApp's hidden audio sticker creation and playback flags. Restart WhatsApp after toggling.") {
             WhatsAppFeatureFlags.audioToSticker = it
             syncAudioToStickerProps(null)
         }
@@ -1679,6 +1719,27 @@ internal object WhatsAppSettingsInjector {
             },
         ) {
             WhatsAppExtraUiFlags.quickAutoReply = it
+        }
+
+        sections.sortBy { it.headerView.text.toString().lowercase(Locale.ROOT) }
+        for (sec in sections) {
+            list.removeView(sec.headerView)
+            list.removeView(sec.card)
+            list.addView(sec.headerView)
+            list.addView(sec.card)
+            val sortedRows = sec.rows.sortedBy { it.third }
+            sec.rows.clear()
+            sec.card.removeAllViews()
+            sortedRows.forEachIndexed { idx, (row, _, searchable) ->
+                val div = if (idx > 0) {
+                    View(ctx).apply {
+                        setBackgroundColor(dividerColor)
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 1f).coerceAtLeast(1))
+                    }.also { sec.card.addView(it) }
+                } else null
+                sec.card.addView(row)
+                sec.rows.add(Triple(row, div, searchable))
+            }
         }
 
         val abPropsCard = LinearLayout(ctx).apply {

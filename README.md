@@ -111,7 +111,7 @@ Output `.nxb` bundle: `bundles/extras/build/outputs/bundle/`
 ## Upstream Credits
 
 <details>
-<summary><b>View Upstream & Open-Source Credits</b> — <i>Frameworks & 18 Ported App Sources</i></summary>
+<summary><b>View Upstream & Open-Source Credits</b> — <i>Frameworks & 19 Ported App Sources</i></summary>
 <br>
 
 NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches ported from the community. We gratefully acknowledge every upstream project and contributor:
@@ -136,6 +136,7 @@ NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches p
 | **SofaScore** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
 | **TDM** | [WaggBR/Wagg13Patch_Morphe](https://github.com/WaggBR/Wagg13Patch_Morphe) |
 | **Truecaller** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
+| **WhatsApp** | [Dev4Mod/WaEnhancer](https://github.com/Dev4Mod/WaEnhancer) • [WaEnhancerX/WaEnhancer](https://github.com/WaEnhancerX/WaEnhancer) |
 | **WPS Office** | [HaiGH-Space/morphe-patches](https://github.com/HaiGH-Space/morphe-patches) |
 | **X (Twitter)** | [crimera/piko](https://github.com/crimera/piko) |
 
