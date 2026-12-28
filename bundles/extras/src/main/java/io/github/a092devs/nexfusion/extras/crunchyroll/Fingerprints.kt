@@ -531,6 +531,16 @@ internal object SkipSegmentOnClickFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
+internal object SkipSegmentButtonFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L", "L", "L", "I", "I"),
+    filters = listOf(
+        string("viewModel"),
+        methodCall(name = "getSkipEvent", parameters = emptyList()),
+    ),
+)
+
 internal object PlayerGesturesOnTouchFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",

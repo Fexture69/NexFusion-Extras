@@ -1154,6 +1154,30 @@ val CrunchyrollNexFusionSettingsPatch = patch(
                 .onFailure { PatcherLog.info(it) { "Crunchyroll: failed to apply ${targetPatch.name}" } }
         }
     }
+
+    runCatching {
+        val lastSkippedHash = java.util.concurrent.atomic.AtomicInteger(0)
+        val lastSkipTimeMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val mainHandler = Handler(Looper.getMainLooper())
+        SkipSegmentButtonFingerprint.hookMethod {
+            after { param ->
+                if (!CrunchyrollPrefs.getBool(appContext, "auto_skip_intro", false)) return@after
+                val vm = param.args.getOrNull(0) ?: return@after
+                val skipFlow = runCatching { vm.javaClass.getMethod("getSkipEvent").invoke(vm) }.getOrNull() ?: return@after
+                val skipEvent = runCatching { skipFlow.javaClass.getMethod("getValue").invoke(skipFlow) }.getOrNull() ?: return@after
+                val eventHash = System.identityHashCode(skipEvent)
+                val now = android.os.SystemClock.uptimeMillis()
+                if (eventHash == lastSkippedHash.get() && now - lastSkipTimeMs.get() < 2000L) return@after
+                lastSkippedHash.set(eventHash)
+                lastSkipTimeMs.set(now)
+                mainHandler.post {
+                    runCatching {
+                        vm.javaClass.getMethod("onSkipSegmentClick").invoke(vm)
+                    }
+                }
+            }
+        }
+    }.onFailure { PatcherLog.info(it) { "Crunchyroll: SkipSegmentButton auto-skip hook failed" } }
 }
 
 val CrunchyrollPatches = arrayOf(

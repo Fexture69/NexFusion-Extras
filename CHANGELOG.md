@@ -4,6 +4,13 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.70
+
+- **Crunchyroll**
+  - Fix **Auto-Skip Intro & Recap** to trigger reliably during playback
+  - Fix double-tap forward/backward seeking leaving a full-screen touch-blocking overlay
+  - Fix screen brightness jumping unexpectedly when opening the video player
+
 ## 1.0.69
 
 - **Crunchyroll**
