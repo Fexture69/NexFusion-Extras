@@ -1,3 +1,7 @@
+// Ported from cq61tech/WhatsPosed (GPL-3.0), a fork of Dev4Mod/WaEnhancer.
+// https://github.com/cq61tech/WhatsPosed
+// Modified by a092devs for NexFusion Extras, December 2026.
+
 package io.github.a092devs.nexfusion.extras.whatsapp
 
 import android.app.Activity
@@ -35,8 +39,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Interactive iOS-style Liquid Glass dock controller and spring-physics magnifying lens,
- * inspired by WhatsPosed's FloatingBottomBar.
+ * Interactive iOS-style Liquid Glass dock controller and spring-physics magnifying lens.
  *
  * Renders ONE continuous pill/lens at all times:
  * - At rest / on tap: smoothly springs to the selected tab.

@@ -1,3 +1,7 @@
+// Theme Coordinator, Liquid Glass, and UI presets inspired by cq61tech/WhatsPosed (GPL-3.0).
+// https://github.com/cq61tech/WhatsPosed
+// Modified by a092devs for NexFusion Extras, December 2026.
+
 package io.github.a092devs.nexfusion.extras.whatsapp
 
 import android.app.Activity
@@ -64,6 +68,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal object WhatsAppThemeState {
     const val KEY_ENABLED = "custom_theme_enabled"
+    const val KEY_ACTIVE_THEME = "active_ui_theme" // default, ios27, miuix, material_expressive, skeuoui, custom
+    const val KEY_IOS27_OLED_CANVAS = "ios27_oled_canvas"
+    const val KEY_IOS27_TRANSLUCENT_HEADER = "ios27_translucent_header"
+    const val KEY_IOS27_GLASS_CHAT = "liquid_glass_chat"
+    const val KEY_IOS27_GLASS_OVERLAYS = "ios27_glass_overlays"
+    const val KEY_IOS27_BUBBLES = "ios27_bubbles"
+    const val KEY_IOS27_HIDE_EXTRA_ICONS = "ios27_hide_extra_icons"
+    const val KEY_MONET_DYNAMIC = "theme_monet_dynamic"
+    const val KEY_SKEUO_BEVEL = "theme_skeuo_bevel"
     const val KEY_FLOATING_BAR = "theme_floating_bar"
     const val KEY_FLOATING_SHAPE = "theme_floating_shape" // pill, squircle, rounded, sharp, custom
     const val KEY_FLOATING_RADIUS = "theme_floating_radius" // dp 0..36
@@ -104,6 +117,15 @@ internal object WhatsAppThemeState {
     const val KEY_NAV_BAR = "theme_nav_bar_color"
 
     @Volatile var enabled = false
+    @Volatile var activeTheme = "default"
+    @Volatile var ios27OledCanvas = true
+    @Volatile var ios27TranslucentHeader = true
+    @Volatile var ios27GlassChat = true
+    @Volatile var ios27GlassOverlays = true
+    @Volatile var ios27Bubbles = true
+    @Volatile var ios27HideExtraIcons = false
+    @Volatile var monetDynamic = true
+    @Volatile var skeuoBevel = true
     @Volatile var floatingBar = false
     @Volatile var floatingShape = "pill"
     @Volatile var floatingRadiusDp = 28
@@ -145,7 +167,27 @@ internal object WhatsAppThemeState {
 
     fun syncFromPrefs(context: Context) {
         val sp = WhatsAppPrefs.init(context)
-        enabled = if (sp.contains(KEY_ENABLED)) sp.getBoolean(KEY_ENABLED, false) else false
+        val savedActive = sp.getString(KEY_ACTIVE_THEME, null)
+        val legacyPreset = sp.getString(KEY_THEME_PRESET, "default") ?: "default"
+        val legacyEnabled = sp.getBoolean(KEY_ENABLED, false)
+        activeTheme = when {
+            !savedActive.isNullOrBlank() -> savedActive
+            !legacyEnabled -> "default"
+            legacyPreset == "ios" || legacyPreset == "ios_stock" -> "ios27"
+            legacyPreset == "miuix" -> "miuix"
+            legacyPreset == "material" || legacyPreset == "monet" -> "material_expressive"
+            legacyPreset == "skeuoui" -> "skeuoui"
+            else -> "custom"
+        }
+        enabled = activeTheme != "default" || legacyEnabled
+        ios27OledCanvas = sp.getBoolean(KEY_IOS27_OLED_CANVAS, true)
+        ios27TranslucentHeader = sp.getBoolean(KEY_IOS27_TRANSLUCENT_HEADER, true)
+        ios27GlassChat = sp.getBoolean(KEY_IOS27_GLASS_CHAT, true)
+        ios27GlassOverlays = sp.getBoolean(KEY_IOS27_GLASS_OVERLAYS, true)
+        ios27Bubbles = sp.getBoolean(KEY_IOS27_BUBBLES, true)
+        ios27HideExtraIcons = sp.getBoolean(KEY_IOS27_HIDE_EXTRA_ICONS, false)
+        monetDynamic = sp.getBoolean(KEY_MONET_DYNAMIC, true)
+        skeuoBevel = sp.getBoolean(KEY_SKEUO_BEVEL, true)
         floatingBar = sp.getBoolean(KEY_FLOATING_BAR, false)
         floatingShape = sp.getString(KEY_FLOATING_SHAPE, "pill") ?: "pill"
         floatingRadiusDp = sp.getInt(KEY_FLOATING_RADIUS, 36).coerceIn(0, 60)
@@ -190,6 +232,15 @@ internal object WhatsAppThemeState {
         val sp = WhatsAppPrefs.init(context)
         sp.edit().apply {
             putBoolean(KEY_ENABLED, false)
+            putString(KEY_ACTIVE_THEME, "default")
+            putBoolean(KEY_IOS27_OLED_CANVAS, true)
+            putBoolean(KEY_IOS27_TRANSLUCENT_HEADER, true)
+            putBoolean(KEY_IOS27_GLASS_CHAT, true)
+            putBoolean(KEY_IOS27_GLASS_OVERLAYS, true)
+            putBoolean(KEY_IOS27_BUBBLES, true)
+            putBoolean(KEY_IOS27_HIDE_EXTRA_ICONS, false)
+            putBoolean(KEY_MONET_DYNAMIC, true)
+            putBoolean(KEY_SKEUO_BEVEL, true)
             putBoolean(KEY_FLOATING_BAR, false)
             putString(KEY_FLOATING_SHAPE, "pill")
             putInt(KEY_FLOATING_RADIUS, 28)
@@ -228,8 +279,17 @@ internal object WhatsAppThemeState {
     fun exportThemeJson(context: Context): String {
         syncFromPrefs(context)
         val obj = org.json.JSONObject()
-        obj.put("version", 1)
+        obj.put("version", 2)
         obj.put(KEY_ENABLED, enabled)
+        obj.put(KEY_ACTIVE_THEME, activeTheme)
+        obj.put(KEY_IOS27_OLED_CANVAS, ios27OledCanvas)
+        obj.put(KEY_IOS27_TRANSLUCENT_HEADER, ios27TranslucentHeader)
+        obj.put(KEY_IOS27_GLASS_CHAT, ios27GlassChat)
+        obj.put(KEY_IOS27_GLASS_OVERLAYS, ios27GlassOverlays)
+        obj.put(KEY_IOS27_BUBBLES, ios27Bubbles)
+        obj.put(KEY_IOS27_HIDE_EXTRA_ICONS, ios27HideExtraIcons)
+        obj.put(KEY_MONET_DYNAMIC, monetDynamic)
+        obj.put(KEY_SKEUO_BEVEL, skeuoBevel)
         obj.put(KEY_FLOATING_BAR, floatingBar)
         obj.put(KEY_FLOATING_SHAPE, floatingShape)
         obj.put(KEY_FLOATING_RADIUS, floatingRadiusDp)
@@ -281,6 +341,15 @@ internal object WhatsAppThemeState {
         val sp = WhatsAppPrefs.init(context)
         val ed = sp.edit()
         if (obj.has(KEY_ENABLED)) ed.putBoolean(KEY_ENABLED, obj.optBoolean(KEY_ENABLED, true))
+        if (obj.has(KEY_ACTIVE_THEME)) ed.putString(KEY_ACTIVE_THEME, obj.optString(KEY_ACTIVE_THEME, "custom"))
+        if (obj.has(KEY_IOS27_OLED_CANVAS)) ed.putBoolean(KEY_IOS27_OLED_CANVAS, obj.optBoolean(KEY_IOS27_OLED_CANVAS, true))
+        if (obj.has(KEY_IOS27_TRANSLUCENT_HEADER)) ed.putBoolean(KEY_IOS27_TRANSLUCENT_HEADER, obj.optBoolean(KEY_IOS27_TRANSLUCENT_HEADER, true))
+        if (obj.has(KEY_IOS27_GLASS_CHAT)) ed.putBoolean(KEY_IOS27_GLASS_CHAT, obj.optBoolean(KEY_IOS27_GLASS_CHAT, true))
+        if (obj.has(KEY_IOS27_GLASS_OVERLAYS)) ed.putBoolean(KEY_IOS27_GLASS_OVERLAYS, obj.optBoolean(KEY_IOS27_GLASS_OVERLAYS, true))
+        if (obj.has(KEY_IOS27_BUBBLES)) ed.putBoolean(KEY_IOS27_BUBBLES, obj.optBoolean(KEY_IOS27_BUBBLES, true))
+        if (obj.has(KEY_IOS27_HIDE_EXTRA_ICONS)) ed.putBoolean(KEY_IOS27_HIDE_EXTRA_ICONS, obj.optBoolean(KEY_IOS27_HIDE_EXTRA_ICONS, false))
+        if (obj.has(KEY_MONET_DYNAMIC)) ed.putBoolean(KEY_MONET_DYNAMIC, obj.optBoolean(KEY_MONET_DYNAMIC, true))
+        if (obj.has(KEY_SKEUO_BEVEL)) ed.putBoolean(KEY_SKEUO_BEVEL, obj.optBoolean(KEY_SKEUO_BEVEL, true))
         if (obj.has(KEY_FLOATING_BAR)) ed.putBoolean(KEY_FLOATING_BAR, obj.optBoolean(KEY_FLOATING_BAR, false))
         if (obj.has(KEY_FLOATING_SHAPE)) {
             val s = obj.optString(KEY_FLOATING_SHAPE, "pill")
@@ -340,6 +409,173 @@ internal object WhatsAppThemeState {
 
     fun formatHex(color: Int?): String =
         if (color == null) "Default" else String.format(Locale.ROOT, "#%06X", color and 0xFFFFFF)
+
+    fun activeThemeDisplayName(id: String = activeTheme): String = when (id) {
+        "ios27" -> "iOS 27 (Liquid Glass)"
+        "miuix" -> "MIUIX (HyperOS)"
+        "material_expressive" -> "Material Expressive"
+        "skeuoui" -> "SkeuoUI"
+        "custom" -> "Custom"
+        else -> "Default (Native)"
+    }
+
+    fun resolveMonetAccent(context: Context): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return runCatching {
+            val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            val resId = if (isNight) {
+                android.R.color.system_accent1_200
+            } else {
+                android.R.color.system_accent1_500
+            }
+            context.getColor(resId)
+        }.getOrNull()
+    }
+
+    fun applyActiveTheme(context: Context, themeId: String) {
+        val sp = WhatsAppPrefs.init(context)
+        val ed = sp.edit()
+        ed.putString(KEY_ACTIVE_THEME, themeId)
+        ed.putBoolean(KEY_ENABLED, themeId != "default")
+        when (themeId) {
+            "default" -> {
+                ed.putString(KEY_THEME_PRESET, "default")
+                    .putBoolean(KEY_FLOATING_BAR, false)
+                    .putBoolean(KEY_GLASS_NAV, false)
+                    .putBoolean(KEY_AMOLED_DARK, false)
+                    .putBoolean(KEY_TRANSPARENT_BARS, false)
+                    .putBoolean(KEY_FLOATING_ICONS_ONLY, false)
+                    .remove(KEY_ACCENT).remove(KEY_TOOLBAR).remove(KEY_BG)
+                    .remove(KEY_TEXT_PRIMARY).remove(KEY_TEXT_SECONDARY)
+                    .remove(KEY_FLOATING_BG).remove(KEY_FLOATING_BORDER)
+                    .remove(KEY_NAV_INDICATOR).remove(KEY_NAV_SELECTED).remove(KEY_NAV_UNSELECTED)
+                    .remove(KEY_BUBBLE_OUT).remove(KEY_BUBBLE_IN)
+                    .remove(KEY_CHAT_HEADER).remove(KEY_CHAT_HEADER_TEXT)
+                    .remove(KEY_CHAT_BG).remove(KEY_CHAT_INPUT)
+                    .remove(KEY_STATUS_BAR).remove(KEY_NAV_BAR)
+            }
+            "ios27" -> {
+                val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                val oled = sp.getBoolean(KEY_IOS27_OLED_CANVAS, true)
+                val iosBlue = if (isNight) "#0A84FF" else "#007AFF"
+                ed.putString(KEY_THEME_PRESET, "ios")
+                    .putBoolean(KEY_FLOATING_BAR, true)
+                    .putBoolean(KEY_GLASS_NAV, true)
+                    .putString(KEY_FLOATING_SHAPE, "pill")
+                    .putInt(KEY_FLOATING_RADIUS, 42)
+                    .putInt(KEY_FLOATING_OPACITY, 76)
+                    .putInt(KEY_FLOATING_BORDER_WIDTH, 1)
+                    .putBoolean(KEY_TRANSPARENT_BARS, true)
+                    .putBoolean(KEY_AMOLED_DARK, oled)
+                    .putString(KEY_ACCENT, iosBlue)
+                    .putString(KEY_NAV_SELECTED, iosBlue)
+                    .remove(KEY_FLOATING_BG)
+                    .remove(KEY_FLOATING_BORDER)
+                    .remove(KEY_NAV_INDICATOR)
+                    .remove(KEY_TOOLBAR)
+                    .remove(KEY_BG)
+            }
+            "miuix" -> {
+                val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                ed.putString(KEY_THEME_PRESET, "miuix")
+                    .putBoolean(KEY_FLOATING_BAR, true)
+                    .putBoolean(KEY_GLASS_NAV, false)
+                    .putBoolean(KEY_AMOLED_DARK, false)
+                    .putString(KEY_FLOATING_SHAPE, "pill")
+                    .putInt(KEY_FLOATING_RADIUS, 42)
+                    .putInt(KEY_FLOATING_OPACITY, 92)
+                    .putInt(KEY_FLOATING_BORDER_WIDTH, 1)
+                    .putBoolean(KEY_TRANSPARENT_BARS, true)
+                    .putString(KEY_ACCENT, "#0D84FF")
+                    .putString(KEY_NAV_SELECTED, "#0D84FF")
+                    .putString(KEY_FLOATING_BG, if (isNight) "#1C1F26" else "#F4F6FA")
+                    .putString(KEY_NAV_INDICATOR, if (isNight) "#2E0D84FF" else "#220D84FF")
+                    .remove(KEY_FLOATING_BORDER)
+                    .remove(KEY_TOOLBAR)
+                    .remove(KEY_BG)
+            }
+            "material_expressive" -> {
+                val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                val monet = if (sp.getBoolean(KEY_MONET_DYNAMIC, true)) resolveMonetAccent(context) else null
+                ed.putString(KEY_THEME_PRESET, "material")
+                    .putBoolean(KEY_FLOATING_BAR, true)
+                    .putBoolean(KEY_GLASS_NAV, false)
+                    .putBoolean(KEY_AMOLED_DARK, false)
+                    .putString(KEY_FLOATING_SHAPE, "squircle")
+                    .putInt(KEY_FLOATING_RADIUS, 26)
+                    .putInt(KEY_FLOATING_OPACITY, 95)
+                    .putInt(KEY_FLOATING_BORDER_WIDTH, 0)
+                    .putBoolean(KEY_TRANSPARENT_BARS, true)
+                    .remove(KEY_FLOATING_BG)
+                    .remove(KEY_FLOATING_BORDER)
+                    .remove(KEY_TOOLBAR)
+                    .remove(KEY_BG)
+                if (monet != null) {
+                    val hex = formatHex(monet)
+                    val indAlpha = if (isNight) 0x38 else 0x26
+                    val indHex = String.format(Locale.ROOT, "#%08X", (monet and 0x00FFFFFF) or (indAlpha shl 24))
+                    ed.putString(KEY_ACCENT, hex)
+                        .putString(KEY_NAV_SELECTED, hex)
+                        .putString(KEY_NAV_INDICATOR, indHex)
+                }
+            }
+            "skeuoui" -> {
+                val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                ed.putString(KEY_THEME_PRESET, "skeuoui")
+                    .putBoolean(KEY_FLOATING_BAR, true)
+                    .putBoolean(KEY_GLASS_NAV, false)
+                    .putString(KEY_FLOATING_SHAPE, "squircle")
+                    .putInt(KEY_FLOATING_RADIUS, 20)
+                    .putInt(KEY_FLOATING_OPACITY, 96)
+                    .putInt(KEY_FLOATING_BORDER_WIDTH, 2)
+                    .putBoolean(KEY_TRANSPARENT_BARS, true)
+                    .putString(KEY_FLOATING_BG, if (isNight) "#222730" else "#EAEFF5")
+                    .putString(KEY_FLOATING_BORDER, if (isNight) "#44FFFFFF" else "#40000000")
+                    .putString(KEY_NAV_INDICATOR, if (isNight) "#30FFFFFF" else "#1E000000")
+                    .remove(KEY_ACCENT)
+                    .remove(KEY_NAV_SELECTED)
+            }
+            "custom" -> {
+                ed.putString(KEY_THEME_PRESET, "custom")
+            }
+        }
+        ed.apply()
+        syncFromPrefs(context)
+    }
+
+    fun resolveDialogPalette(context: Context): io.github.a092devs.nexfusion.extras.common.DialogLayoutHelper.ThemePalette {
+        syncFromPrefs(context)
+        val base = io.github.a092devs.nexfusion.extras.common.DialogLayoutHelper.appNativePalette(
+            context = context,
+            bgLight = 0xFFFFFFFF.toInt(), bgDark = 0xFF0B141A.toInt(),
+            cardLight = 0xFFF0F2F5.toInt(), cardDark = 0xFF1F2C34.toInt(),
+            headerLight = 0xFF008069.toInt(), headerDark = 0xFF1F2C34.toInt(),
+            textPriLight = 0xFF111B21.toInt(), textPriDark = 0xFFE9EDEF.toInt(),
+            textSecLight = 0xFF667781.toInt(), textSecDark = 0xFF8696A0.toInt(),
+            accentLight = 0xFF008069.toInt(), accentDark = 0xFF25D366.toInt(),
+            dividerLight = 0xFFE0E4E7.toInt(), dividerDark = 0xFF2A3942.toInt(),
+        )
+        if (!enabled) return base
+        val dynAccent = accentColor ?: base.accent
+        val dynBg = backgroundColor ?: if (amoledDark && base.isDark) Color.BLACK else base.bgColor
+        val dynCard = if (dynBg == Color.BLACK) 0xFF14161A.toInt() else base.cardColor
+        val dynHeader = toolbarColor ?: if (base.isDark) dynCard else dynAccent
+        val dynTextPri = primaryTextColor ?: base.textPrimary
+        val dynTextSec = secondaryTextColor ?: base.textSecondary
+        return base.copy(
+            bgColor = dynBg,
+            cardColor = dynCard,
+            headerBg = dynHeader,
+            textPrimary = dynTextPri,
+            textSecondary = dynTextSec,
+            accent = dynAccent,
+        )
+    }
 }
 
 private val bubbleDrawableMethods = findMethodListDirect {
@@ -366,15 +602,10 @@ internal object WhatsAppColorMapper {
         0x00A884, 0x1DA457, 0x21C063, 0x1DAA61, 0x25D366,
     )
 
-    // WhatsApp darker green surfaces/containers (mention pills, sticker timestamp pills, dark accents)
-    // Must preserve original dark luminance so foreground text remains readable.
+    // WhatsApp darker green accent containers (chips, badges, tonal buttons, dark accents)
+    // Derived from accentColor preserving original luminance so foreground text remains readable.
     private val darkSurfaceAccentRgbs = hashSetOf(
         0x1B864B, 0x144D37, 0x1B8755, 0x15603E, 0x103529,
-    )
-
-    // Light pastel green bubble tint
-    private val lightTintAccentRgbs = hashSetOf(
-        0xD9FDD3,
     )
 
     // WhatsApp dark canvas & surface RGBs
@@ -385,25 +616,28 @@ internal object WhatsAppColorMapper {
         0x20272B, 0x202C33, 0x1F2C34, 0x182229,
     )
 
-    // WhatsApp light/dark primary text RGBs
-    private val primaryTextRgbs = hashSetOf(
-        0xEAEDEE, 0xF7F8FA, 0xE9EDEF,
+    // WhatsApp dark-mode primary text RGBs (only applied in night mode so light surfaces aren't recolored)
+    private val darkPrimaryTextRgbs = hashSetOf(
+        0xEAEDEE, 0xE9EDEF,
     )
 
     @Volatile private var cachedKey: String = ""
     private val resolvedCache = ConcurrentHashMap<Int, Int>()
+
+    fun clearCache() {
+        cachedKey = ""
+        resolvedCache.clear()
+    }
 
     private fun currentConfigKey(isNight: Boolean): String = buildString {
         append(if (WhatsAppThemeState.enabled) '1' else '0')
         append(if (isNight) 'N' else 'D')
         append(if (WhatsAppThemeState.amoledDark) 'A' else '0')
         append(WhatsAppThemeState.accentColor ?: 0)
-        append(':')
-        append(WhatsAppThemeState.outgoingBubbleColor ?: 0)
-        append(':')
-        append(WhatsAppThemeState.backgroundColor ?: 0)
-        append(':')
-        append(WhatsAppThemeState.primaryTextColor ?: 0)
+        append(':').append(WhatsAppThemeState.toolbarColor ?: 0)
+        append(':').append(WhatsAppThemeState.backgroundColor ?: 0)
+        append(':').append(WhatsAppThemeState.primaryTextColor ?: 0)
+        append(':').append(WhatsAppThemeState.secondaryTextColor ?: 0)
     }
 
     fun mapColor(color: Int, isNight: Boolean): Int {
@@ -422,9 +656,9 @@ internal object WhatsAppColorMapper {
                 val accent = WhatsAppThemeState.accentColor
                 if (accent == null) color else alpha or (accent and 0x00FFFFFF)
             }
-            rgb in darkSurfaceAccentRgbs || rgb in lightTintAccentRgbs -> {
-                val bubble = WhatsAppThemeState.outgoingBubbleColor
-                if (bubble == null) color else alpha or (bubble and 0x00FFFFFF)
+            rgb in darkSurfaceAccentRgbs -> {
+                val accent = WhatsAppThemeState.accentColor
+                if (accent == null) color else alpha or (deriveAccentShade(accent, color) and 0x00FFFFFF)
             }
             rgb in darkCanvasRgbs && isNight -> {
                 val customBg = WhatsAppThemeState.backgroundColor
@@ -442,7 +676,7 @@ internal object WhatsAppColorMapper {
                     else -> color
                 }
             }
-            rgb in primaryTextRgbs -> {
+            rgb in darkPrimaryTextRgbs && isNight -> {
                 val pt = WhatsAppThemeState.primaryTextColor
                 if (pt != null) alpha or (pt and 0x00FFFFFF) else color
             }
@@ -450,6 +684,15 @@ internal object WhatsAppColorMapper {
         }
         resolvedCache[color] = mapped
         return mapped
+    }
+
+    private fun deriveAccentShade(accent: Int, origColor: Int): Int {
+        val accentHsv = FloatArray(3)
+        val origHsv = FloatArray(3)
+        Color.colorToHSV(accent, accentHsv)
+        Color.colorToHSV(origColor, origHsv)
+        accentHsv[2] = origHsv[2]
+        return Color.HSVToColor(accentHsv)
     }
 
     private fun liftDarkColor(color: Int, delta: Int): Int {
@@ -549,26 +792,35 @@ internal object WhatsAppThemeHooks {
     private val excludedAccentTokens = listOf(
         "white", "black", "transparent", "gray", "grey",
         "divider", "shadow", "scrim", "text_primary", "text_secondary", "text_hint",
+        "surface", "background", "bubble",
     )
 
     private val accentTokens = listOf(
         "wds_emerald", "wds_teal", "emerald", "teal_green",
-        "accent", "color_primary", "colorprimary", "coloraccent",
+        "accent", "coloraccent",
         "fab_", "unread_indicator", "badge_background",
         "primary_button", "brand_primary",
+    )
+
+    private val toolbarTokens = listOf(
+        "action_bar_background", "header_background", "toolbar_background",
+    )
+
+    private val chatBgTokens = listOf(
+        "conversation_background", "chat_background",
     )
 
     private val surfaceTokens = listOf(
         "primary_surface", "secondary_surface", "elevated_surface",
         "wds_surface", "window_background", "list_background",
-        "conversation_background", "chat_list_background", "chat_background",
-        "home_background", "settings_background", "background_default",
-        "surface_default", "action_bar_background", "header_background",
+        "chat_list_background", "home_background", "settings_background",
+        "background_default", "surface_default",
     )
 
     private val excludedSurfaceTokens = listOf(
         "bubble", "button", "text", "icon", "badge", "unread",
         "emerald", "teal", "green", "accent", "transparent", "scrim",
+        "action_bar", "header", "toolbar", "conversation", "chat_background",
     )
 
     private val primaryTextTokens = listOf(
@@ -579,6 +831,7 @@ internal object WhatsAppThemeHooks {
         "list_item_subtitle", "secondary_text", "text_secondary", "wds_text_secondary",
     )
 
+    // 0=none, 1=accent, 2=surface/background, 3=text_primary, 4=text_secondary, 5=toolbar, 6=chat_bg
     private fun classifyResource(res: Resources, resId: Int): Int {
         if (resId == 0) return 0
         resourceKindCache[resId]?.let { return it }
@@ -587,6 +840,8 @@ internal object WhatsAppThemeHooks {
             when {
                 primaryTextTokens.any { name.contains(it) } -> 3
                 secondaryTextTokens.any { name.contains(it) } -> 4
+                toolbarTokens.any { name.contains(it) } -> 5
+                chatBgTokens.any { name.contains(it) } -> 6
                 excludedSurfaceTokens.none { name.contains(it) } && surfaceTokens.any { name.contains(it) } -> 2
                 excludedAccentTokens.none { name.contains(it) } && accentTokens.any { name.contains(it) } -> 1
                 else -> 0
@@ -636,6 +891,18 @@ internal object WhatsAppThemeHooks {
                         4 -> {
                             val st = WhatsAppThemeState.secondaryTextColor ?: return
                             param.result = alpha or (st and 0x00FFFFFF)
+                        }
+                        5 -> {
+                            val tb = if (currentActivityIsConversation) {
+                                WhatsAppThemeState.chatHeaderColor
+                            } else {
+                                WhatsAppThemeState.toolbarColor
+                            } ?: return
+                            param.result = alpha or (tb and 0x00FFFFFF)
+                        }
+                        6 -> {
+                            val cbg = WhatsAppThemeState.chatBackgroundColor ?: return
+                            param.result = alpha or (cbg and 0x00FFFFFF)
                         }
                         else -> {
                             val mapped = WhatsAppColorMapper.mapColor(orig, isNight)
@@ -752,7 +1019,10 @@ internal object WhatsAppThemeHooks {
                         } else if (WhatsAppThemeState.glassNavigation ||
                             WhatsAppThemeState.floatingBgColor != null ||
                             WhatsAppThemeState.floatingOpacityPct < 100 ||
-                            WhatsAppThemeState.navIndicatorColor != null
+                            WhatsAppThemeState.navIndicatorColor != null ||
+                            WhatsAppThemeState.navSelectedColor != null ||
+                            WhatsAppThemeState.navUnselectedColor != null ||
+                            WhatsAppThemeState.accentColor != null
                         ) {
                             view.post { applyBarStyle(view, isFloating = false) }
                         }
@@ -766,7 +1036,14 @@ internal object WhatsAppThemeHooks {
                         }
                     } else if (id in chatInputIds) {
                         WhatsAppThemeState.chatInputColor?.let { inp ->
-                            view.setBackgroundColor(inp)
+                            val bgDrawable = view.background
+                            if (bgDrawable != null) {
+                                val mutated = bgDrawable.mutate()
+                                mutated.colorFilter = PorterDuffColorFilter(inp, PorterDuff.Mode.SRC_IN)
+                                view.background = mutated
+                            } else {
+                                view.setBackgroundColor(inp)
+                            }
                         }
                     } else if (id in chatHeaderTextIds && view is TextView) {
                         WhatsAppThemeState.chatHeaderTextColor?.let { tc ->
@@ -835,10 +1112,18 @@ internal object WhatsAppThemeHooks {
         }
     }
 
+    private tailrec fun resolveActivity(ctx: Context?): Activity? = when (ctx) {
+        is Activity -> ctx
+        is android.content.ContextWrapper -> resolveActivity(ctx.baseContext)
+        else -> null
+    }
+
     private fun applyToolbarStyle(toolbar: View) {
-        val isConversation = toolbar.context?.javaClass?.simpleName?.contains("Conversation", ignoreCase = true) == true
+        val activity = resolveActivity(toolbar.context)
+        val isConversation = activity?.javaClass?.simpleName?.contains("Conversation", ignoreCase = true)
+            ?: currentActivityIsConversation
         val custom = if (isConversation) {
-            WhatsAppThemeState.chatHeaderColor ?: WhatsAppThemeState.toolbarColor
+            WhatsAppThemeState.chatHeaderColor
         } else {
             WhatsAppThemeState.toolbarColor
         }
@@ -851,6 +1136,31 @@ internal object WhatsAppThemeHooks {
                 toolbar.setBackgroundColor(custom)
             }
         }
+        if (isConversation && toolbar is ViewGroup) {
+            WhatsAppThemeState.chatHeaderTextColor?.let { tc ->
+                fun tintTexts(vg: ViewGroup) {
+                    for (i in 0 until vg.childCount) {
+                        val child = vg.getChildAt(i)
+                        if (child is TextView) child.setTextColor(tc)
+                        else if (child is ViewGroup) tintTexts(child)
+                    }
+                }
+                tintTexts(toolbar)
+            }
+        }
+    }
+
+    fun invalidateCachesAndRefresh(activity: Activity?) {
+        WhatsAppColorMapper.clearCache()
+        processedDrawables.clear()
+        if (activity != null && WhatsAppThemeState.enabled) {
+            applyActivityWindowTheme(activity)
+            val toolbarId = activity.resources.getIdentifier("toolbar", "id", activity.packageName)
+            if (toolbarId > 0) {
+                activity.findViewById<View>(toolbarId)?.let { applyToolbarStyle(it) }
+            }
+        }
+        refreshLiveBars()
     }
 
     private fun dp(ctx: Context, v: Float): Int =
@@ -915,6 +1225,7 @@ internal object WhatsAppThemeHooks {
                 lp.width = targetBar.width
                 lp.height = targetBar.height
                 layoutParams = lp
+                invalidateOutline()
             }
         }
 
@@ -928,6 +1239,17 @@ internal object WhatsAppThemeHooks {
                 return
             }
             visibility = VISIBLE
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    val rad = if (cornerRadiusPx > 0f) cornerRadiusPx.coerceAtMost(view.height * 0.5f) else 0f
+                    if (rad > 0f) {
+                        outline.setRoundRect(0, 0, view.width, view.height, rad)
+                    } else {
+                        outline.setRect(0, 0, view.width, view.height)
+                    }
+                }
+            }
+            clipToOutline = true
             if (Build.VERSION.SDK_INT >= 31) {
                 val blurPx = (16f * resources.displayMetrics.density * (0.4f + 0.6f * blurFraction)).coerceAtLeast(1f)
                 runCatching {
@@ -944,6 +1266,7 @@ internal object WhatsAppThemeHooks {
                 preDrawAttached = true
             }
             syncBoundsToTarget()
+            invalidateOutline()
             invalidate()
         }
 
@@ -1182,7 +1505,9 @@ internal object WhatsAppThemeHooks {
             stripBottomInset(bar)
             installPaddingGuard(bar)
 
-            if (WhatsAppThemeState.glassNavigation) {
+            val useLiquidDock = WhatsAppThemeState.glassNavigation &&
+                (WhatsAppThemeState.activeTheme == "ios27" || WhatsAppThemeState.activeTheme == "custom")
+            if (useLiquidDock) {
                 val baseColor = WhatsAppThemeState.floatingBgColor ?: resolveBarColor(bar)
                 WhatsAppLiquidDock.attach(
                     rootView = rootView,
@@ -1221,6 +1546,7 @@ internal object WhatsAppThemeHooks {
     }
 
     private fun applyBarStyle(bar: ViewGroup, isFloating: Boolean) {
+        WhatsAppSeparateGroups.ensureGroupTabIcon(bar)
         val baseColor = WhatsAppThemeState.floatingBgColor ?: resolveBarColor(bar)
         val opacityFraction = (WhatsAppThemeState.floatingOpacityPct / 100f).coerceIn(0f, 1f)
         val alpha = (opacityFraction * 255f).toInt().coerceIn(0, 255)
@@ -1308,6 +1634,21 @@ internal object WhatsAppThemeHooks {
             bar.background = glassDrawable
             val effBlurRad = resolveRadius(bar.height.toFloat().takeIf { it > 0f } ?: dp(bar.context, 64f).toFloat())
             applyGlassBackdropBlur(bar, opacityFraction, effBlurRad)
+        } else if (WhatsAppThemeState.activeTheme == "skeuoui" && isFloating) {
+            val topTint = blendColor(bgColor, Color.WHITE, if (isLight) 0.35f else 0.12f)
+            val botTint = blendColor(bgColor, Color.BLACK, if (isLight) 0.10f else 0.22f)
+            val gd = object : GradientDrawable(Orientation.TOP_BOTTOM, intArrayOf(topTint, bgColor, botTint)) {
+                override fun onBoundsChange(r: Rect) {
+                    super.onBoundsChange(r)
+                    cornerRadius = resolveRadius(r.height().toFloat())
+                }
+            }.apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                if (borderWidthPx > 0) setStroke(borderWidthPx, strokeColor)
+            }
+            bar.background = gd
+            applyGlassBackdropBlur(bar, 0f)
         } else {
             val gd = object : GradientDrawable() {
                 override fun onBoundsChange(r: Rect) {
@@ -1386,6 +1727,7 @@ internal object WhatsAppThemeHooks {
                 bar.javaClass.getMethod("setItemIconTintList", ColorStateList::class.java).invoke(bar, csl)
                 bar.javaClass.getMethod("setItemTextColor", ColorStateList::class.java).invoke(bar, csl)
             }
+            applyTabItemTintDirect(bar, csl)
         }
         if (WhatsAppThemeState.floatingTextSizeSp > 0) {
             val textSp = WhatsAppThemeState.floatingTextSizeSp.toFloat()
@@ -1424,6 +1766,28 @@ internal object WhatsAppThemeHooks {
         }
     }
 
+    private fun applyTabItemTintDirect(root: ViewGroup, csl: ColorStateList) {
+        fun walk(v: View) {
+            when (v) {
+                is android.widget.ImageView -> {
+                    v.imageTintList = csl
+                    v.drawable?.let { d ->
+                        val m = d.mutate()
+                        m.setTintList(csl)
+                        if (m !== d) v.setImageDrawable(m)
+                    }
+                }
+                is TextView -> {
+                    v.setTextColor(csl)
+                }
+                is ViewGroup -> {
+                    for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                }
+            }
+        }
+        walk(root)
+    }
+
     private fun applyFluidGlassTabPills(bar: ViewGroup, isLight: Boolean) {
         runCatching {
             bar.javaClass.getMethod("setItemActiveIndicatorEnabled", Boolean::class.javaPrimitiveType)
@@ -1450,6 +1814,7 @@ internal object WhatsAppThemeHooks {
             bar.javaClass.getMethod("setItemIconTintList", ColorStateList::class.java).invoke(bar, csl)
             bar.javaClass.getMethod("setItemTextColor", ColorStateList::class.java).invoke(bar, csl)
         }
+        applyTabItemTintDirect(bar, csl)
 
         val menuGroup = (0 until bar.childCount)
             .map { bar.getChildAt(it) }
@@ -1583,6 +1948,16 @@ internal object WhatsAppThemeHooks {
         val g = Color.green(color)
         val b = Color.blue(color)
         return (r * 299 + g * 587 + b * 114) / 1000 > 180
+    }
+
+    private fun blendColor(c1: Int, c2: Int, ratio: Float): Int {
+        val r = ratio.coerceIn(0f, 1f)
+        val ir = 1f - r
+        val a = Color.alpha(c1)
+        val red = (Color.red(c1) * ir + Color.red(c2) * r).toInt().coerceIn(0, 255)
+        val green = (Color.green(c1) * ir + Color.green(c2) * r).toInt().coerceIn(0, 255)
+        val blue = (Color.blue(c1) * ir + Color.blue(c2) * r).toInt().coerceIn(0, 255)
+        return Color.argb(a, red, green, blue)
     }
 }
 
@@ -2211,6 +2586,7 @@ internal object WhatsAppThemePicker {
                 if (!WhatsAppThemeState.enabled) return@setOnClickListener
                 showColorPickerDialog(activity, title, prefKey, isDark, accent) { chosen ->
                     setter(chosen)
+                    WhatsAppThemeHooks.invalidateCachesAndRefresh(activity)
                     refreshCallbacks.forEach { it() }
                 }
             }
@@ -2218,167 +2594,19 @@ internal object WhatsAppThemePicker {
             card.addView(row)
         }
 
-        // 1. General
-        val generalThemeCard = addSectionCard("General")
-        addSwitchRow(
-            generalThemeCard,
-            "Custom theme",
-            "Turn on custom colors, chat styling, and bar layout",
-            { WhatsAppThemeState.enabled },
-            {
-                sp.edit().putBoolean(WhatsAppThemeState.KEY_ENABLED, it).apply()
-                WhatsAppThemeState.enabled = it
-            },
-            isFirst = true,
-            isMasterToggle = true,
-        )
-        addSwitchRow(
-            generalThemeCard,
-            "AMOLED black",
-            "Pure black backgrounds when dark mode is on",
-            { WhatsAppThemeState.amoledDark },
-            {
-                sp.edit().putBoolean(WhatsAppThemeState.KEY_AMOLED_DARK, it).apply()
-                WhatsAppThemeState.amoledDark = it
-            },
-        )
-        addSwitchRow(
-            generalThemeCard,
-            "Transparent system bars",
-            "Blend status and navigation bars",
-            { WhatsAppThemeState.transparentSystemBars },
-            {
-                sp.edit().putBoolean(WhatsAppThemeState.KEY_TRANSPARENT_BARS, it).apply()
-                WhatsAppThemeState.transparentSystemBars = it
-            },
-        )
-
-        // Theme style preset chips (WhatsPosed-inspired)
-        addDivider(generalThemeCard)
-        val presetWrap = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(activity, 10f), 0, dp(activity, 10f))
-        }
-        presetWrap.addView(TextView(activity).apply {
-            text = "Theme style preset"
-            textSize = 14.5f
-            setTextColor(textPrimary)
-            setPadding(0, 0, 0, dp(activity, 8f))
-        })
-        val presetScroll = HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false }
-        val presetRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        val presets = listOf(
-            "default" to "Default",
-            "custom" to "Custom",
-            "ios" to "iOS Liquid",
-            "ios_stock" to "Stock iOS WA",
-            "miuix" to "MIUIX",
-            "material" to "Material",
-            "monet" to "Monet",
-        )
-        val presetButtons = mutableListOf<Pair<String, TextView>>()
-        fun stylePresetButtons() {
-            presetButtons.forEach { (id, btn) ->
-                val selected = WhatsAppThemeState.themePreset == id
-                btn.background = GradientDrawable().apply {
-                    setColor(if (selected) accent else bgColor)
-                    cornerRadius = dp(activity, 14f).toFloat()
-                    setStroke(dp(activity, 1f), if (selected) accent else dividerColor)
-                }
-                btn.setTextColor(if (selected) Color.WHITE else textPrimary)
-            }
-        }
-        presets.forEach { (id, label) ->
-            val btn = TextView(activity).apply {
-                text = label
-                textSize = 11.5f
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(activity, 10f), dp(activity, 6f), dp(activity, 10f), dp(activity, 6f))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = dp(activity, 6f) }
-                setOnClickListener {
-                    if (!WhatsAppThemeState.enabled) return@setOnClickListener
-                    val ed = sp.edit().putString(WhatsAppThemeState.KEY_THEME_PRESET, id)
-                    when (id) {
-                        "default" -> ed
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, false)
-                            .putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, false)
-                            .putBoolean(WhatsAppThemeState.KEY_AMOLED_DARK, false)
-                            .putBoolean(WhatsAppThemeState.KEY_TRANSPARENT_BARS, false)
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_ICONS_ONLY, false)
-                            .remove(WhatsAppThemeState.KEY_ACCENT)
-                            .remove(WhatsAppThemeState.KEY_TOOLBAR)
-                            .remove(WhatsAppThemeState.KEY_BG)
-                            .remove(WhatsAppThemeState.KEY_TEXT_PRIMARY)
-                            .remove(WhatsAppThemeState.KEY_TEXT_SECONDARY)
-                            .remove(WhatsAppThemeState.KEY_FLOATING_BG)
-                            .remove(WhatsAppThemeState.KEY_FLOATING_BORDER)
-                            .remove(WhatsAppThemeState.KEY_NAV_INDICATOR)
-                            .remove(WhatsAppThemeState.KEY_NAV_SELECTED)
-                            .remove(WhatsAppThemeState.KEY_NAV_UNSELECTED)
-                            .remove(WhatsAppThemeState.KEY_BUBBLE_OUT)
-                            .remove(WhatsAppThemeState.KEY_BUBBLE_IN)
-                            .remove(WhatsAppThemeState.KEY_CHAT_HEADER)
-                            .remove(WhatsAppThemeState.KEY_CHAT_HEADER_TEXT)
-                            .remove(WhatsAppThemeState.KEY_CHAT_BG)
-                            .remove(WhatsAppThemeState.KEY_CHAT_INPUT)
-                            .remove(WhatsAppThemeState.KEY_STATUS_BAR)
-                            .remove(WhatsAppThemeState.KEY_NAV_BAR)
-                        "ios" -> ed
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, true)
-                            .putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, true)
-                            .putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "pill")
-                            .putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, 78)
-                        "ios_stock" -> ed
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, true)
-                            .putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, true)
-                            .putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "pill")
-                            .putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, 72)
-                            .putString(WhatsAppThemeState.KEY_FLOATING_BG, "#CC1C1C1E")
-                            .putString(WhatsAppThemeState.KEY_FLOATING_BORDER, "#33FFFFFF")
-                            .putString(WhatsAppThemeState.KEY_NAV_INDICATOR, "#38FFFFFF")
-                            .putString(WhatsAppThemeState.KEY_NAV_SELECTED, "#FFFFFFFF")
-                            .putString(WhatsAppThemeState.KEY_NAV_UNSELECTED, "#B3EBEBF5")
-                        "miuix" -> ed
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, true)
-                            .putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, true)
-                            .putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "pill")
-                            .putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, 86)
-                        "material" -> ed
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, true)
-                            .putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, false)
-                            .putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "pill")
-                            .putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, 92)
-                        "monet" -> ed
-                            .putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, true)
-                            .putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, true)
-                            .putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "squircle")
-                            .putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, 86)
-                    }
-                    ed.apply()
-                    WhatsAppThemeState.syncFromPrefs(activity)
-                    stylePresetButtons()
-                    refreshCallbacks.forEach { it() }
-                }
-            }
-            presetButtons += id to btn
-            presetRow.addView(btn)
-        }
-        stylePresetButtons()
-        refreshCallbacks += { stylePresetButtons() }
-        presetScroll.addView(presetRow)
-        presetWrap.addView(presetScroll)
-        dependentRows += presetWrap
-        generalThemeCard.addView(presetWrap)
-
-        fun addActionRow(card: LinearLayout, title: String, subtitle: String, onClick: () -> Unit) {
-            addDivider(card)
+        fun addActionRow(
+            card: LinearLayout,
+            title: String,
+            subtitleProvider: () -> String,
+            isFirst: Boolean = false,
+            requiresEnabled: Boolean = false,
+            onClick: () -> Unit,
+        ): TextView {
+            if (!isFirst) addDivider(card)
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(activity, 11f), 0, dp(activity, 11f))
+                setPadding(0, dp(activity, 12f), 0, dp(activity, 12f))
             }
             val textCol = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -2389,233 +2617,488 @@ internal object WhatsAppThemePicker {
             textCol.addView(TextView(activity).apply {
                 text = title
                 textSize = 14.5f
+                setTypeface(typeface, Typeface.BOLD)
                 setTextColor(textPrimary)
             })
-            textCol.addView(TextView(activity).apply {
-                text = subtitle
+            val subView = TextView(activity).apply {
+                text = subtitleProvider()
                 textSize = 12f
                 setTextColor(textSecondary)
-            })
+            }
+            textCol.addView(subView)
             row.addView(textCol)
             row.addView(TextView(activity).apply {
                 text = "›"
-                textSize = 18f
+                textSize = 20f
                 setTextColor(accent)
             })
-            row.setOnClickListener { onClick() }
+            refreshCallbacks += { subView.text = subtitleProvider() }
+            row.setOnClickListener {
+                if (requiresEnabled && !WhatsAppThemeState.enabled) return@setOnClickListener
+                onClick()
+            }
+            if (requiresEnabled) dependentRows += row
             card.addView(row)
+            return subView
         }
 
-        addActionRow(generalThemeCard, "Export theme", "Copy your current theme settings as JSON") {
+        fun showThemedSubmenuDialog(
+            subTitle: String,
+            subDesc: String,
+            buildContent: (LinearLayout, MutableList<() -> Unit>, () -> Unit) -> Unit,
+        ) {
+            val subRoot = DialogLayoutHelper.createMaxHeightLinearLayout(activity, 0.82f).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(bgColor)
+                    cornerRadius = dp(activity, 22f).toFloat()
+                    setStroke(dp(activity, 1f).coerceAtLeast(1), dividerColor)
+                }
+                clipToOutline = true
+            }
+            val subHeader = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(activity, 20f), dp(activity, 16f), dp(activity, 20f), dp(activity, 12f))
+                setBackgroundColor(headerBg)
+            }
+            subHeader.addView(TextView(activity).apply {
+                text = subTitle
+                textSize = DialogLayoutHelper.resolveThemeTextSizeSp(activity, android.R.attr.textAppearanceMedium, 17f)
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(textPrimary)
+            })
+            subHeader.addView(TextView(activity).apply {
+                text = subDesc
+                textSize = DialogLayoutHelper.resolveThemeTextSizeSp(activity, android.R.attr.textAppearanceSmall, 12f)
+                setTextColor(textSecondary)
+            })
+            subRoot.addView(subHeader)
+
+            val subScroll = ScrollView(activity)
+            val subList = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(activity, 16f), dp(activity, 8f), dp(activity, 16f), dp(activity, 12f))
+            }
+            subScroll.addView(subList)
+            subRoot.addView(subScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            lateinit var subDlg: AlertDialog
+            val subRefresh = mutableListOf<() -> Unit>()
+            buildContent(subList, subRefresh) { subDlg.dismiss() }
+
+            val doneBar = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.END
+                setPadding(dp(activity, 16f), dp(activity, 8f), dp(activity, 16f), dp(activity, 14f))
+            }
+            doneBar.addView(
+                DialogLayoutHelper.createBackPillButton(activity, palette) { subDlg.dismiss() }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginEnd = dp(activity, 8f) }
+                },
+            )
+            doneBar.addView(TextView(activity).apply {
+                text = "Done"
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setPadding(dp(activity, 20f), dp(activity, 9f), dp(activity, 20f), dp(activity, 9f))
+                background = GradientDrawable().apply {
+                    setColor(accent)
+                    cornerRadius = dp(activity, 20f).toFloat()
+                }
+                setOnClickListener { subDlg.dismiss() }
+            })
+            subRoot.addView(doneBar)
+
+            subDlg = AlertDialog.Builder(activity).setView(subRoot).create()
+            subDlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            subDlg.show()
+            DialogLayoutHelper.applyResponsiveWindowWidth(subDlg.window, activity)
+        }
+
+        fun addSubCard(parent: LinearLayout, title: String? = null): LinearLayout {
+            if (!title.isNullOrBlank()) {
+                parent.addView(TextView(activity).apply {
+                    text = title.uppercase(Locale.ROOT)
+                    textSize = 11.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(accent)
+                    setPadding(dp(activity, 6f), dp(activity, 10f), dp(activity, 6f), dp(activity, 6f))
+                })
+            }
+            val card = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(cardColor)
+                    cornerRadius = dp(activity, 14f).toFloat()
+                }
+                setPadding(dp(activity, 16f), dp(activity, 6f), dp(activity, 16f), dp(activity, 6f))
+            }
+            parent.addView(card)
+            return card
+        }
+
+        fun showThemeSelectorSubmenu() {
+            val themes = listOf(
+                Triple("default", "Default (Native)", "Clean WhatsApp appearance without theme overrides"),
+                Triple("ios27", "iOS 27 (Liquid Glass)", "Frosted translucent headers, spring-physics glass dock, and iOS bubbles"),
+                Triple("miuix", "MIUIX (HyperOS)", "Soft rounded HyperOS surfaces with frosted pill navigation"),
+                Triple("material_expressive", "Material Expressive", "Material 3 expressive pill dock with dynamic Monet accent"),
+                Triple("skeuoui", "SkeuoUI", "Tactile elevated surfaces with subtle beveled borders"),
+                Triple("custom", "Custom", "Full manual control over every color and navigation bar dimension"),
+            )
+            showThemedSubmenuDialog("Select UI Theme", "Conflict-free theme preset (only one theme active at a time)") { subList, _, dismissSub ->
+                val card = addSubCard(subList)
+                themes.forEachIndexed { idx, (id, title, desc) ->
+                    if (idx > 0) addDivider(card)
+                    val selected = WhatsAppThemeState.activeTheme == id
+                    val row = LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(activity, 11f), 0, dp(activity, 11f))
+                    }
+                    val rb = android.widget.RadioButton(activity).apply {
+                        isChecked = selected
+                        isClickable = false
+                        isFocusable = false
+                        buttonTintList = ColorStateList.valueOf(if (selected) accent else textSecondary)
+                    }
+                    val col = LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginStart = dp(activity, 8f)
+                        }
+                    }
+                    col.addView(TextView(activity).apply {
+                        text = title
+                        textSize = 14.5f
+                        setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                        setTextColor(if (selected) accent else textPrimary)
+                    })
+                    col.addView(TextView(activity).apply {
+                        text = desc
+                        textSize = 12f
+                        setTextColor(textSecondary)
+                    })
+                    row.addView(rb)
+                    row.addView(col)
+                    row.setOnClickListener {
+                        WhatsAppThemeState.applyActiveTheme(activity, id)
+                        syncDependentEnabledState(WhatsAppThemeState.enabled)
+                        refreshCallbacks.forEach { it() }
+                        dismissSub()
+                    }
+                    card.addView(row)
+                }
+            }
+        }
+
+        fun showActiveThemeOptionsSubmenu() {
+            val active = WhatsAppThemeState.activeTheme
+            if (active == "default") {
+                showThemeSelectorSubmenu()
+                return
+            }
+            showThemedSubmenuDialog(
+                "Customize ${WhatsAppThemeState.activeThemeDisplayName(active)}",
+                "Fine-tune options specific to this theme",
+            ) { subList, _, _ ->
+                val card = addSubCard(subList)
+                when (active) {
+                    "ios27" -> {
+                        addSwitchRow(card, "OLED black canvas", "Pure black surfaces in dark mode", { WhatsAppThemeState.ios27OledCanvas }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_IOS27_OLED_CANVAS, it).putBoolean(WhatsAppThemeState.KEY_AMOLED_DARK, it).apply()
+                            WhatsAppThemeState.ios27OledCanvas = it
+                            WhatsAppThemeState.amoledDark = it
+                            refreshCallbacks.forEach { cb -> cb() }
+                        }, isFirst = true)
+                        addSwitchRow(card, "Translucent header", "Frosted glass effect on top app bars", { WhatsAppThemeState.ios27TranslucentHeader }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_IOS27_TRANSLUCENT_HEADER, it).apply()
+                            WhatsAppThemeState.ios27TranslucentHeader = it
+                        })
+                        addSwitchRow(card, "Liquid glass chat", "Translucent glass input bar inside chats", { WhatsAppThemeState.ios27GlassChat }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_IOS27_GLASS_CHAT, it).apply()
+                            WhatsAppThemeState.ios27GlassChat = it
+                        })
+                        addSwitchRow(card, "Glass overlays", "Frosted style for popups and menus", { WhatsAppThemeState.ios27GlassOverlays }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_IOS27_GLASS_OVERLAYS, it).apply()
+                            WhatsAppThemeState.ios27GlassOverlays = it
+                        })
+                        addSwitchRow(card, "iOS chat bubbles", "Rounded iOS-style message bubble geometry", { WhatsAppThemeState.ios27Bubbles }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_IOS27_BUBBLES, it).apply()
+                            WhatsAppThemeState.ios27Bubbles = it
+                        })
+                        addSwitchRow(card, "Hide extra header icons", "Minimalist iOS-style top toolbar", { WhatsAppThemeState.ios27HideExtraIcons }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_IOS27_HIDE_EXTRA_ICONS, it).apply()
+                            WhatsAppThemeState.ios27HideExtraIcons = it
+                        })
+                    }
+                    "material_expressive" -> {
+                        addSwitchRow(card, "Dynamic Monet accent", "Follow system wallpaper Material You colors (Android 12+)", { WhatsAppThemeState.monetDynamic }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_MONET_DYNAMIC, it).apply()
+                            WhatsAppThemeState.monetDynamic = it
+                            if (it) {
+                                WhatsAppThemeState.resolveMonetAccent(activity)?.let { m ->
+                                    val hex = WhatsAppThemeState.formatHex(m)
+                                    sp.edit().putString(WhatsAppThemeState.KEY_ACCENT, hex).putString(WhatsAppThemeState.KEY_NAV_SELECTED, hex).apply()
+                                    WhatsAppThemeState.accentColor = m
+                                    WhatsAppThemeState.navSelectedColor = m
+                                }
+                            }
+                            refreshCallbacks.forEach { cb -> cb() }
+                        }, isFirst = true)
+                    }
+                    "skeuoui" -> {
+                        addSwitchRow(card, "Beveled borders", "Tactile highlight borders on bars and cards", { WhatsAppThemeState.skeuoBevel }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_SKEUO_BEVEL, it).apply()
+                            WhatsAppThemeState.skeuoBevel = it
+                        }, isFirst = true)
+                    }
+                    else -> {
+                        addSwitchRow(card, "Glass navigation", "Frosted translucent bottom navigation bar", { WhatsAppThemeState.glassNavigation }, {
+                            sp.edit().putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, it).apply()
+                            WhatsAppThemeState.glassNavigation = it
+                            WhatsAppThemeHooks.refreshLiveBars()
+                        }, isFirst = true)
+                    }
+                }
+            }
+        }
+
+        fun showNavBarEditorSubmenu() {
+            showThemedSubmenuDialog("Navigation Bar Editor", "Floating dock geometry, glass effect, and tab colors") { subList, subRefresh, _ ->
+                val navCard = addSubCard(subList, "Behavior & Style")
+                addSwitchRow(navCard, "Floating bar", "Detach the bottom bar and float it above the screen", { WhatsAppThemeState.floatingBar }, {
+                    sp.edit().putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, it).apply()
+                    WhatsAppThemeState.floatingBar = it
+                    WhatsAppThemeHooks.refreshLiveBars()
+                }, isFirst = true)
+                addSwitchRow(navCard, "Glass effect", "Frosted translucent background with subtle border", { WhatsAppThemeState.glassNavigation }, {
+                    sp.edit().putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, it).apply()
+                    WhatsAppThemeState.glassNavigation = it
+                    WhatsAppThemeHooks.refreshLiveBars()
+                })
+                addSwitchRow(navCard, "Drop shadow", "Soft elevation shadow under the floating bar", { WhatsAppThemeState.floatingShadow }, {
+                    sp.edit().putBoolean(WhatsAppThemeState.KEY_FLOATING_SHADOW, it).apply()
+                    WhatsAppThemeState.floatingShadow = it
+                })
+                addSwitchRow(navCard, "Haptic feedback", "Subtle vibration when sliding or tapping tabs", { WhatsAppThemeState.floatingHaptics }, {
+                    sp.edit().putBoolean(WhatsAppThemeState.KEY_FLOATING_HAPTICS, it).apply()
+                    WhatsAppThemeState.floatingHaptics = it
+                })
+                addSwitchRow(navCard, "Hide labels", "Show icons only in the bottom bar", { WhatsAppThemeState.floatingIconsOnly }, {
+                    sp.edit().putBoolean(WhatsAppThemeState.KEY_FLOATING_ICONS_ONLY, it).apply()
+                    WhatsAppThemeState.floatingIconsOnly = it
+                })
+
+                val geomCard = addSubCard(subList, "Dimensions & Shape")
+                val shapeWrap = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(activity, 10f), 0, dp(activity, 10f))
+                }
+                shapeWrap.addView(TextView(activity).apply {
+                    text = "Shape"
+                    textSize = 14.5f
+                    setTextColor(textPrimary)
+                    setPadding(0, 0, 0, dp(activity, 8f))
+                })
+                val shapeScroll = HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false }
+                val shapeRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                val shapes = listOf("pill" to "Pill", "squircle" to "Squircle", "rounded" to "Rounded", "sharp" to "Square", "custom" to "Custom")
+                val shapeButtons = mutableListOf<Pair<String, TextView>>()
+                fun styleShapeButtons() {
+                    shapeButtons.forEach { (id, btn) ->
+                        val selected = WhatsAppThemeState.floatingShape == id
+                        btn.background = GradientDrawable().apply {
+                            setColor(if (selected) accent else bgColor)
+                            cornerRadius = dp(activity, 14f).toFloat()
+                            setStroke(dp(activity, 1f), if (selected) accent else dividerColor)
+                        }
+                        btn.setTextColor(if (selected) Color.WHITE else textPrimary)
+                    }
+                }
+                shapes.forEach { (id, label) ->
+                    val btn = TextView(activity).apply {
+                        text = label
+                        textSize = 11.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setPadding(dp(activity, 10f), dp(activity, 6f), dp(activity, 10f), dp(activity, 6f))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply { marginEnd = dp(activity, 6f) }
+                        setOnClickListener {
+                            sp.edit().putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, id).apply()
+                            WhatsAppThemeState.floatingShape = id
+                            val mappedRadius = when (id) {
+                                "pill" -> 42
+                                "squircle" -> 22
+                                "rounded" -> 14
+                                "sharp" -> 0
+                                else -> WhatsAppThemeState.floatingRadiusDp
+                            }
+                            sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_RADIUS, mappedRadius).apply()
+                            WhatsAppThemeState.floatingRadiusDp = mappedRadius
+                            styleShapeButtons()
+                            subRefresh.forEach { cb -> cb() }
+                            updateLivePreview()
+                        }
+                    }
+                    shapeButtons += id to btn
+                    shapeRow.addView(btn)
+                }
+                styleShapeButtons()
+                subRefresh += { styleShapeButtons() }
+                shapeScroll.addView(shapeRow)
+                shapeWrap.addView(shapeScroll)
+                geomCard.addView(shapeWrap)
+
+                addSliderRow(geomCard, "Corner roundness", "dp", 0, 60, { WhatsAppThemeState.floatingRadiusDp }, {
+                    sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_RADIUS, it).putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "custom").apply()
+                    WhatsAppThemeState.floatingRadiusDp = it
+                    WhatsAppThemeState.floatingShape = "custom"
+                    styleShapeButtons()
+                })
+                addSliderRow(geomCard, "Side spacing", "dp", 0, 48, { WhatsAppThemeState.floatingSideMarginDp }, {
+                    sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_SIDE_MARGIN, it).apply()
+                    WhatsAppThemeState.floatingSideMarginDp = it
+                })
+                addSliderRow(geomCard, "Bottom spacing", "dp", 0, 48, { WhatsAppThemeState.floatingBottomMarginDp }, {
+                    sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_BOTTOM_MARGIN, it).apply()
+                    WhatsAppThemeState.floatingBottomMarginDp = it
+                    WhatsAppThemeHooks.refreshLiveBars()
+                })
+                addSliderRow(geomCard, "Opacity", "%", 0, 100, { WhatsAppThemeState.floatingOpacityPct }, {
+                    sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, it).apply()
+                    WhatsAppThemeState.floatingOpacityPct = it
+                    WhatsAppThemeHooks.refreshLiveBars()
+                })
+                addColorEntry(geomCard, "Selected tab color", WhatsAppThemeState.KEY_NAV_SELECTED, { WhatsAppThemeState.navSelectedColor }, { WhatsAppThemeState.navSelectedColor = it })
+                addColorEntry(geomCard, "Unselected tab color", WhatsAppThemeState.KEY_NAV_UNSELECTED, { WhatsAppThemeState.navUnselectedColor }, { WhatsAppThemeState.navUnselectedColor = it })
+            }
+        }
+
+        fun showColorsEditorSubmenu() {
+            showThemedSubmenuDialog("Colors & Chat Styling", "Customize app surfaces, chat screen, and bar colors") { subList, _, _ ->
+                val chatCard = addSubCard(subList, "Chat Screen")
+                addColorEntry(chatCard, "Top bar", WhatsAppThemeState.KEY_CHAT_HEADER, { WhatsAppThemeState.chatHeaderColor }, { WhatsAppThemeState.chatHeaderColor = it }, isFirst = true)
+                addColorEntry(chatCard, "Top bar text", WhatsAppThemeState.KEY_CHAT_HEADER_TEXT, { WhatsAppThemeState.chatHeaderTextColor }, { WhatsAppThemeState.chatHeaderTextColor = it })
+                addColorEntry(chatCard, "Chat wallpaper", WhatsAppThemeState.KEY_CHAT_BG, { WhatsAppThemeState.chatBackgroundColor }, { WhatsAppThemeState.chatBackgroundColor = it })
+                addColorEntry(chatCard, "Message input bar", WhatsAppThemeState.KEY_CHAT_INPUT, { WhatsAppThemeState.chatInputColor }, { WhatsAppThemeState.chatInputColor = it })
+                addColorEntry(chatCard, "Sent bubble", WhatsAppThemeState.KEY_BUBBLE_OUT, { WhatsAppThemeState.outgoingBubbleColor }, { WhatsAppThemeState.outgoingBubbleColor = it })
+                addColorEntry(chatCard, "Received bubble", WhatsAppThemeState.KEY_BUBBLE_IN, { WhatsAppThemeState.incomingBubbleColor }, { WhatsAppThemeState.incomingBubbleColor = it })
+                addActionRow(chatCard, "Reset bubbles to default", { "Restore native WhatsApp sent & received bubbles" }) {
+                    sp.edit().remove(WhatsAppThemeState.KEY_BUBBLE_OUT).remove(WhatsAppThemeState.KEY_BUBBLE_IN).apply()
+                    WhatsAppThemeState.outgoingBubbleColor = null
+                    WhatsAppThemeState.incomingBubbleColor = null
+                    refreshCallbacks.forEach { it() }
+                }
+
+                val colorsCard = addSubCard(subList, "App Colors")
+                addColorEntry(colorsCard, "Accent", WhatsAppThemeState.KEY_ACCENT, { WhatsAppThemeState.accentColor }, { WhatsAppThemeState.accentColor = it }, isFirst = true)
+                addColorEntry(colorsCard, "Home top bar", WhatsAppThemeState.KEY_TOOLBAR, { WhatsAppThemeState.toolbarColor }, { WhatsAppThemeState.toolbarColor = it })
+                addColorEntry(colorsCard, "Background", WhatsAppThemeState.KEY_BG, { WhatsAppThemeState.backgroundColor }, { WhatsAppThemeState.backgroundColor = it })
+                addColorEntry(colorsCard, "Primary text", WhatsAppThemeState.KEY_TEXT_PRIMARY, { WhatsAppThemeState.primaryTextColor }, { WhatsAppThemeState.primaryTextColor = it })
+                addColorEntry(colorsCard, "Secondary text", WhatsAppThemeState.KEY_TEXT_SECONDARY, { WhatsAppThemeState.secondaryTextColor }, { WhatsAppThemeState.secondaryTextColor = it })
+                addColorEntry(colorsCard, "Status bar", WhatsAppThemeState.KEY_STATUS_BAR, { WhatsAppThemeState.statusBarColor }, { WhatsAppThemeState.statusBarColor = it })
+                addColorEntry(colorsCard, "System nav bar", WhatsAppThemeState.KEY_NAV_BAR, { WhatsAppThemeState.navBarColor }, { WhatsAppThemeState.navBarColor = it })
+
+                val barColorsCard = addSubCard(subList, "Bar Colors")
+                addColorEntry(barColorsCard, "Bar background", WhatsAppThemeState.KEY_FLOATING_BG, { WhatsAppThemeState.floatingBgColor }, { WhatsAppThemeState.floatingBgColor = it }, isFirst = true)
+                addColorEntry(barColorsCard, "Bar border", WhatsAppThemeState.KEY_FLOATING_BORDER, { WhatsAppThemeState.floatingBorderColor }, { WhatsAppThemeState.floatingBorderColor = it })
+                addColorEntry(barColorsCard, "Active tab highlight", WhatsAppThemeState.KEY_NAV_INDICATOR, { WhatsAppThemeState.navIndicatorColor }, { WhatsAppThemeState.navIndicatorColor = it })
+            }
+        }
+
+        // 1. Theme Center (Conflict-Free ThemeCoordinator)
+        val centerCard = addSectionCard("Theme Center")
+        addActionRow(
+            centerCard,
+            "Active theme",
+            { WhatsAppThemeState.activeThemeDisplayName() },
+            isFirst = true,
+        ) {
+            showThemeSelectorSubmenu()
+        }
+        addActionRow(
+            centerCard,
+            "Customize active theme",
+            {
+                if (!WhatsAppThemeState.enabled) {
+                    "Select a non-default theme first"
+                } else {
+                    "Options for ${WhatsAppThemeState.activeThemeDisplayName()}"
+                }
+            },
+            requiresEnabled = true,
+        ) {
+            showActiveThemeOptionsSubmenu()
+        }
+        addSwitchRow(
+            centerCard,
+            "AMOLED black",
+            "Pure black backgrounds when dark mode is on",
+            { WhatsAppThemeState.amoledDark },
+            {
+                sp.edit().putBoolean(WhatsAppThemeState.KEY_AMOLED_DARK, it).apply()
+                WhatsAppThemeState.amoledDark = it
+            },
+        )
+        addSwitchRow(
+            centerCard,
+            "Transparent system bars",
+            "Blend status and navigation bars",
+            { WhatsAppThemeState.transparentSystemBars },
+            {
+                sp.edit().putBoolean(WhatsAppThemeState.KEY_TRANSPARENT_BARS, it).apply()
+                WhatsAppThemeState.transparentSystemBars = it
+            },
+        )
+
+        // 2. Editors (Submenus)
+        val editorsCard = addSectionCard("Editors")
+        addActionRow(
+            editorsCard,
+            "Navigation bar editor",
+            {
+                if (WhatsAppThemeState.floatingBar) {
+                    "Floating · ${WhatsAppThemeState.floatingShape.replaceFirstChar { it.uppercase() }} · ${WhatsAppThemeState.floatingOpacityPct}% opacity"
+                } else {
+                    "Standard bar · Tap to enable floating dock"
+                }
+            },
+            isFirst = true,
+            requiresEnabled = true,
+        ) {
+            showNavBarEditorSubmenu()
+        }
+        addActionRow(
+            editorsCard,
+            "Colors & chat styling",
+            { "App palette, chat header, bubbles & input bar" },
+            requiresEnabled = true,
+        ) {
+            showColorsEditorSubmenu()
+        }
+
+        // 3. Backup & Portability
+        val backupCard = addSectionCard("Backup")
+        addActionRow(backupCard, "Export theme", { "Copy your current theme settings as JSON" }, isFirst = true) {
             val json = WhatsAppThemeState.exportThemeJson(activity)
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("NexFusion WhatsApp Theme", json))
             Toast.makeText(activity, "Theme copied to clipboard", Toast.LENGTH_SHORT).show()
         }
-        addActionRow(generalThemeCard, "Import theme", "Paste an exported theme JSON to apply it") {
+        addActionRow(backupCard, "Import theme", { "Paste an exported theme JSON to apply it" }) {
             showImportThemeDialog(activity, isDark, accent) {
                 refreshCallbacks.forEach { it() }
-                refreshCallbacks += { updateLivePreview() }
-        updateLivePreview()
-        syncDependentEnabledState(WhatsAppThemeState.enabled)
+                syncDependentEnabledState(WhatsAppThemeState.enabled)
+                updateLivePreview()
             }
         }
-
-        // 2. Navigation Bar
-        val navCard = addSectionCard("Navigation Bar")
-        addSwitchRow(
-            navCard,
-            "Floating bar",
-            "Detach the bottom bar and float it above the screen",
-            { WhatsAppThemeState.floatingBar },
-            {
-                sp.edit().putBoolean(WhatsAppThemeState.KEY_FLOATING_BAR, it).apply()
-                WhatsAppThemeState.floatingBar = it
-                WhatsAppThemeHooks.refreshLiveBars()
-            },
-            isFirst = true,
-        )
-        addSwitchRow(
-            navCard,
-            "Glass effect",
-            "Frosted translucent background with subtle border",
-            { WhatsAppThemeState.glassNavigation },
-            {
-                sp.edit().putBoolean(WhatsAppThemeState.KEY_GLASS_NAV, it).apply()
-                WhatsAppThemeState.glassNavigation = it
-                WhatsAppThemeHooks.refreshLiveBars()
-            },
-        )
-        addSwitchRow(
-            navCard,
-            "Hide labels",
-            "Show icons only in the bottom bar",
-            { WhatsAppThemeState.floatingIconsOnly },
-            {
-                sp.edit().putBoolean(WhatsAppThemeState.KEY_FLOATING_ICONS_ONLY, it).apply()
-                WhatsAppThemeState.floatingIconsOnly = it
-            },
-        )
-
-        // Shape selector row
-        addDivider(navCard)
-        val shapeWrap = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(activity, 10f), 0, dp(activity, 10f))
-        }
-        shapeWrap.addView(TextView(activity).apply {
-            text = "Shape"
-            textSize = 14.5f
-            setTextColor(textPrimary)
-            setPadding(0, 0, 0, dp(activity, 8f))
-        })
-        val shapeScroll = HorizontalScrollView(activity).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        val shapeRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.START
-        }
-        val shapes = listOf("pill" to "Pill", "squircle" to "Squircle", "rounded" to "Rounded", "sharp" to "Square", "custom" to "Custom")
-        val shapeButtons = mutableListOf<Pair<String, TextView>>()
-        fun styleShapeButtons() {
-            shapeButtons.forEach { (id, btn) ->
-                val selected = WhatsAppThemeState.floatingShape == id
-                btn.background = GradientDrawable().apply {
-                    setColor(if (selected) accent else bgColor)
-                    cornerRadius = dp(activity, 14f).toFloat()
-                    setStroke(dp(activity, 1f), if (selected) accent else dividerColor)
-                }
-                btn.setTextColor(if (selected) Color.WHITE else textPrimary)
-            }
-        }
-        shapes.forEach { (id, label) ->
-            val btn = TextView(activity).apply {
-                text = label
-                textSize = 11.5f
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(activity, 10f), dp(activity, 6f), dp(activity, 10f), dp(activity, 6f))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = dp(activity, 6f) }
-                setOnClickListener {
-                    if (!WhatsAppThemeState.enabled) return@setOnClickListener
-                    sp.edit().putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, id).apply()
-                    WhatsAppThemeState.floatingShape = id
-                    val mappedRadius = when (id) {
-                        "pill" -> 42
-                        "squircle" -> 22
-                        "rounded" -> 14
-                        "sharp" -> 0
-                        else -> WhatsAppThemeState.floatingRadiusDp
-                    }
-                    sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_RADIUS, mappedRadius).apply()
-                    WhatsAppThemeState.floatingRadiusDp = mappedRadius
-                    styleShapeButtons()
-                    refreshCallbacks.forEach { cb -> cb() }
-                }
-            }
-            dependentControls += btn
-            shapeButtons += id to btn
-            shapeRow.addView(btn)
-        }
-        styleShapeButtons()
-        refreshCallbacks += { styleShapeButtons() }
-        shapeScroll.addView(shapeRow)
-        shapeWrap.addView(shapeScroll)
-        dependentRows += shapeWrap
-        navCard.addView(shapeWrap)
-
-        addSliderRow(
-            navCard,
-            "Corner roundness",
-            "dp",
-            0,
-            60,
-            { WhatsAppThemeState.floatingRadiusDp },
-            {
-                sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_RADIUS, it)
-                    .putString(WhatsAppThemeState.KEY_FLOATING_SHAPE, "custom").apply()
-                WhatsAppThemeState.floatingRadiusDp = it
-                WhatsAppThemeState.floatingShape = "custom"
-                styleShapeButtons()
-            },
-        )
-        addSliderRow(
-            navCard,
-            "Side spacing",
-            "dp",
-            0,
-            48,
-            { WhatsAppThemeState.floatingSideMarginDp },
-            {
-                sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_SIDE_MARGIN, it).apply()
-                WhatsAppThemeState.floatingSideMarginDp = it
-            },
-        )
-        addSliderRow(
-            navCard,
-            "Bottom spacing",
-            "dp",
-            0,
-            48,
-            { WhatsAppThemeState.floatingBottomMarginDp },
-            {
-                sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_BOTTOM_MARGIN, it).apply()
-                WhatsAppThemeState.floatingBottomMarginDp = it
-                WhatsAppThemeHooks.refreshLiveBars()
-            },
-        )
-        addSliderRow(
-            navCard,
-            "Opacity",
-            "%",
-            0,
-            100,
-            { WhatsAppThemeState.floatingOpacityPct },
-            {
-                sp.edit().putInt(WhatsAppThemeState.KEY_FLOATING_OPACITY, it).apply()
-                WhatsAppThemeState.floatingOpacityPct = it
-                WhatsAppThemeHooks.refreshLiveBars()
-            },
-        )
-        addColorEntry(navCard, "Selected tab color", WhatsAppThemeState.KEY_NAV_SELECTED, { WhatsAppThemeState.navSelectedColor }, { WhatsAppThemeState.navSelectedColor = it })
-        addColorEntry(navCard, "Unselected tab color", WhatsAppThemeState.KEY_NAV_UNSELECTED, { WhatsAppThemeState.navUnselectedColor }, { WhatsAppThemeState.navUnselectedColor = it })
-
-        // 3. Chat Screen (Private & Group)
-        val chatCard = addSectionCard("Chat Screen")
-        addColorEntry(chatCard, "Top bar", WhatsAppThemeState.KEY_CHAT_HEADER, { WhatsAppThemeState.chatHeaderColor }, { WhatsAppThemeState.chatHeaderColor = it }, isFirst = true)
-        addColorEntry(chatCard, "Top bar text", WhatsAppThemeState.KEY_CHAT_HEADER_TEXT, { WhatsAppThemeState.chatHeaderTextColor }, { WhatsAppThemeState.chatHeaderTextColor = it })
-        addColorEntry(chatCard, "Chat wallpaper", WhatsAppThemeState.KEY_CHAT_BG, { WhatsAppThemeState.chatBackgroundColor }, { WhatsAppThemeState.chatBackgroundColor = it })
-        addColorEntry(chatCard, "Message input bar", WhatsAppThemeState.KEY_CHAT_INPUT, { WhatsAppThemeState.chatInputColor }, { WhatsAppThemeState.chatInputColor = it })
-        addColorEntry(chatCard, "Sent bubble", WhatsAppThemeState.KEY_BUBBLE_OUT, { WhatsAppThemeState.outgoingBubbleColor }, { WhatsAppThemeState.outgoingBubbleColor = it })
-        addColorEntry(chatCard, "Received bubble", WhatsAppThemeState.KEY_BUBBLE_IN, { WhatsAppThemeState.incomingBubbleColor }, { WhatsAppThemeState.incomingBubbleColor = it })
-        addActionRow(chatCard, "Default WhatsApp bubbles", "Reset sent & received bubbles to native WhatsApp colors") {
-            sp.edit()
-                .remove(WhatsAppThemeState.KEY_BUBBLE_OUT)
-                .remove(WhatsAppThemeState.KEY_BUBBLE_IN)
-                .apply()
-            WhatsAppThemeState.outgoingBubbleColor = null
-            WhatsAppThemeState.incomingBubbleColor = null
-            refreshCallbacks.forEach { it() }
-        }
-
-        // 4. App Colors
-        val colorsCard = addSectionCard("App Colors")
-        addColorEntry(colorsCard, "Accent", WhatsAppThemeState.KEY_ACCENT, { WhatsAppThemeState.accentColor }, { WhatsAppThemeState.accentColor = it }, isFirst = true)
-        addColorEntry(colorsCard, "Home top bar", WhatsAppThemeState.KEY_TOOLBAR, { WhatsAppThemeState.toolbarColor }, { WhatsAppThemeState.toolbarColor = it })
-        addColorEntry(colorsCard, "Background", WhatsAppThemeState.KEY_BG, { WhatsAppThemeState.backgroundColor }, { WhatsAppThemeState.backgroundColor = it })
-        addColorEntry(colorsCard, "Primary text", WhatsAppThemeState.KEY_TEXT_PRIMARY, { WhatsAppThemeState.primaryTextColor }, { WhatsAppThemeState.primaryTextColor = it })
-        addColorEntry(colorsCard, "Secondary text", WhatsAppThemeState.KEY_TEXT_SECONDARY, { WhatsAppThemeState.secondaryTextColor }, { WhatsAppThemeState.secondaryTextColor = it })
-        addColorEntry(colorsCard, "Status bar", WhatsAppThemeState.KEY_STATUS_BAR, { WhatsAppThemeState.statusBarColor }, { WhatsAppThemeState.statusBarColor = it })
-        addColorEntry(colorsCard, "System nav bar", WhatsAppThemeState.KEY_NAV_BAR, { WhatsAppThemeState.navBarColor }, { WhatsAppThemeState.navBarColor = it })
-
-        // 5. Bar Colors
-        val barColorsCard = addSectionCard("Bar Colors")
-        addColorEntry(barColorsCard, "Bar background", WhatsAppThemeState.KEY_FLOATING_BG, { WhatsAppThemeState.floatingBgColor }, { WhatsAppThemeState.floatingBgColor = it }, isFirst = true)
-        addColorEntry(barColorsCard, "Bar border", WhatsAppThemeState.KEY_FLOATING_BORDER, { WhatsAppThemeState.floatingBorderColor }, { WhatsAppThemeState.floatingBorderColor = it })
-        addColorEntry(barColorsCard, "Active tab highlight", WhatsAppThemeState.KEY_NAV_INDICATOR, { WhatsAppThemeState.navIndicatorColor }, { WhatsAppThemeState.navIndicatorColor = it })
 
         refreshCallbacks += { updateLivePreview() }
         updateLivePreview()

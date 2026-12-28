@@ -140,4 +140,20 @@
     <string name="wa_desc_copy_status_text">长按状态文本或配文进行复制</string>
     <string name="wa_title_text_status_composer">扩展文本状态</string>
     <string name="wa_desc_text_status_composer">移除文本状态编辑器中的字数限制</string>
+    <string name="wa_title_separate_groups">分离群组与聊天</string>
+    <string name="wa_desc_separate_groups">在底部独立标签页中显示群组</string>
+    <string name="wa_title_strip_document_exif">清除图片 EXIF 元数据</string>
+    <string name="wa_desc_strip_document_exif">发送图片和文档时移除 GPS 与相机元数据</string>
+    <string name="wa_title_chat_stats">聊天统计</string>
+    <string name="wa_desc_chat_stats">在聊天右上角菜单中添加聊天统计选项</string>
+    <string name="wa_title_reaction_history">回应历史</string>
+    <string name="wa_desc_reaction_history">记录消息上新增、更改和移除的表情回应</string>
+    <string name="wa_title_remove_caption_limit">移除媒体配文长度限制</string>
+    <string name="wa_desc_remove_caption_limit">允许照片、视频和文档使用无限制配文长度</string>
+    <string name="wa_title_unsupported_audio_transcode">转码不兼容音频</string>
+    <string name="wa_desc_unsupported_audio_transcode">为不兼容的 AAC 视频音轨强制启用音频转码</string>
+    <string name="wa_title_volume_call_mute">音量键静音来电铃声</string>
+    <string name="wa_desc_volume_call_mute">在非全屏来电界面使用音量键静音来电铃声</string>
+    <string name="wa_title_custom_privacy">按联系人自定义隐私</string>
+    <string name="wa_desc_custom_privacy">为每个聊天单独设置隐藏已读、输入状态、送达和拦截来电</string>
 </resources>

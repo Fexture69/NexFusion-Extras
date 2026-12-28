@@ -140,4 +140,20 @@
     <string name="wa_desc_copy_status_text">Long-press status text or captions to copy</string>
     <string name="wa_title_text_status_composer">Extended text status</string>
     <string name="wa_desc_text_status_composer">Remove character length limits in text status composer</string>
+    <string name="wa_title_separate_groups">Separate groups &amp; chats</string>
+    <string name="wa_desc_separate_groups">Show Groups in its own dedicated bottom tab</string>
+    <string name="wa_title_strip_document_exif">Strip image EXIF metadata</string>
+    <string name="wa_desc_strip_document_exif">Remove GPS and camera metadata when sending images/documents</string>
+    <string name="wa_title_chat_stats">Chat statistics</string>
+    <string name="wa_desc_chat_stats">Add Chat statistics to the conversation overflow menu</string>
+    <string name="wa_title_reaction_history">Reaction history</string>
+    <string name="wa_desc_reaction_history">Track added, changed, and removed message reactions</string>
+    <string name="wa_title_remove_caption_limit">Remove media caption limit</string>
+    <string name="wa_desc_remove_caption_limit">Allow unlimited caption length for photos, videos &amp; documents</string>
+    <string name="wa_title_unsupported_audio_transcode">Transcode unsupported audio</string>
+    <string name="wa_desc_unsupported_audio_transcode">Force audio transcoding for incompatible AAC video tracks</string>
+    <string name="wa_title_volume_call_mute">Mute call ringtone with volume</string>
+    <string name="wa_desc_volume_call_mute">Silence incoming call ringtone using volume keys outside full screen</string>
+    <string name="wa_title_custom_privacy">Per-contact custom privacy</string>
+    <string name="wa_desc_custom_privacy">Configure hide-read/typing/delivered &amp; call blocking per chat</string>
 </resources>

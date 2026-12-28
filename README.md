@@ -138,7 +138,7 @@ NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches p
 | **TDM** | [WaggBR/Wagg13Patch_Morphe](https://github.com/WaggBR/Wagg13Patch_Morphe) |
 | **TikTok & TikTok Lite** | [SysAdminDoc/hushfeed](https://github.com/SysAdminDoc/hushfeed) |
 | **Truecaller** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
-| **WhatsApp** | [Dev4Mod/WaEnhancer](https://github.com/Dev4Mod/WaEnhancer) • [WaEnhancerX/WaEnhancer](https://github.com/WaEnhancerX/WaEnhancer) |
+| **WhatsApp** | [Dev4Mod/WaEnhancer](https://github.com/Dev4Mod/WaEnhancer) • [WaEnhancerX/WaEnhancer](https://github.com/WaEnhancerX/WaEnhancer) • [cq61tech/WhatsPosed](https://github.com/cq61tech/WhatsPosed) |
 | **WPS Office** | [HaiGH-Space/morphe-patches](https://github.com/HaiGH-Space/morphe-patches) |
 | **X (Twitter)** | [crimera/piko](https://github.com/crimera/piko) |
 

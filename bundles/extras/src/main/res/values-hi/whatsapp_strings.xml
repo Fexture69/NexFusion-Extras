@@ -140,4 +140,20 @@
     <string name="wa_desc_copy_status_text">कॉपी करने के लिए स्टेटस टेक्स्ट या कैप्शन को देर तक दबाएं</string>
     <string name="wa_title_text_status_composer">विस्तारित टेक्स्ट स्टेटस</string>
     <string name="wa_desc_text_status_composer">टेक्स्ट स्टेटस कंपोज़र में अक्षर सीमा हटाएं</string>
+    <string name="wa_title_separate_groups">ग्रुप और चैट अलग करें</string>
+    <string name="wa_desc_separate_groups">ग्रुप को नीचे अलग समर्पित टैब में दिखाएं</string>
+    <string name="wa_title_strip_document_exif">इमेज EXIF मेटाडेटा हटाएं</string>
+    <string name="wa_desc_strip_document_exif">इमेज और दस्तावेज़ भेजते समय GPS और कैमरा मेटाडेटा हटाएं</string>
+    <string name="wa_title_chat_stats">चैट आंकड़े</string>
+    <string name="wa_desc_chat_stats">चैट के ओवरफ़्लो मेनू में चैट आंकड़े विकल्प जोड़ें</string>
+    <string name="wa_title_reaction_history">रिएक्शन इतिहास</string>
+    <string name="wa_desc_reaction_history">संदेशों पर जोड़े, बदले और हटाए गए रिएक्शन ट्रैक करें</string>
+    <string name="wa_title_remove_caption_limit">मीडिया कैप्शन सीमा हटाएं</string>
+    <string name="wa_desc_remove_caption_limit">फ़ोटो, वीडियो और दस्तावेज़ के लिए असीमित कैप्शन लंबाई अनुमति दें</string>
+    <string name="wa_title_unsupported_audio_transcode">असमर्थित ऑडियो ट्रांसकोड करें</string>
+    <string name="wa_desc_unsupported_audio_transcode">असंगत AAC वीडियो ट्रैक के लिए ऑडियो ट्रांसकोडिंग लागू करें</string>
+    <string name="wa_title_volume_call_mute">वॉल्यूम बटन से कॉल रिंगटोन म्यूट करें</string>
+    <string name="wa_desc_volume_call_mute">फ़ुल स्क्रीन के बाहर भी वॉल्यूम बटन से इनकमिंग कॉल रिंगटोन म्यूट करें</string>
+    <string name="wa_title_custom_privacy">प्रत्येक संपर्क के लिए कस्टम गोपनीयता</string>
+    <string name="wa_desc_custom_privacy">प्रत्येक चैट के लिए रीड, टाइपिंग, डिलीवर और कॉल ब्लॉक सेट करें</string>
 </resources>

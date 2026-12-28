@@ -111,23 +111,7 @@ internal object WhatsAppSettingsInjector {
         editingId: String? = null,
         onDone: () -> Unit = {},
     ) {
-        val hPalette = DialogLayoutHelper.appNativePalette(
-            context = hostAct,
-            bgLight = 0xFFFFFFFF.toInt(),
-            bgDark = 0xFF0B141A.toInt(),
-            cardLight = 0xFFF2F4F7.toInt(),
-            cardDark = 0xFF1F2C34.toInt(),
-            headerLight = 0xFF075E54.toInt(),
-            headerDark = 0xFF1F2C34.toInt(),
-            textPriLight = 0xFF111B21.toInt(),
-            textPriDark = 0xFFE9EDEF.toInt(),
-            textSecLight = 0xFF667781.toInt(),
-            textSecDark = 0xFF8696A0.toInt(),
-            accentLight = 0xFF00A884.toInt(),
-            accentDark = 0xFF00A884.toInt(),
-            dividerLight = 0x1F000000,
-            dividerDark = 0x24FFFFFF,
-        )
+        val hPalette = WhatsAppThemeState.resolveDialogPalette(hostAct)
         val dCard = LinearLayout(hostAct).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(hostAct, 20f), dp(hostAct, 18f), dp(hostAct, 20f), dp(hostAct, 16f))
@@ -380,23 +364,7 @@ internal object WhatsAppSettingsInjector {
     }
 
     fun showSchedulerManager(hostAct: Activity, onChanged: () -> Unit = {}) {
-        val hPalette = DialogLayoutHelper.appNativePalette(
-            context = hostAct,
-            bgLight = 0xFFFFFFFF.toInt(),
-            bgDark = 0xFF0B141A.toInt(),
-            cardLight = 0xFFF2F4F7.toInt(),
-            cardDark = 0xFF1F2C34.toInt(),
-            headerLight = 0xFF075E54.toInt(),
-            headerDark = 0xFF1F2C34.toInt(),
-            textPriLight = 0xFF111B21.toInt(),
-            textPriDark = 0xFFE9EDEF.toInt(),
-            textSecLight = 0xFF667781.toInt(),
-            textSecDark = 0xFF8696A0.toInt(),
-            accentLight = 0xFF00A884.toInt(),
-            accentDark = 0xFF00A884.toInt(),
-            dividerLight = 0x1F000000,
-            dividerDark = 0x24FFFFFF,
-        )
+        val hPalette = WhatsAppThemeState.resolveDialogPalette(hostAct)
         val dRoot = DialogLayoutHelper.createMaxHeightLinearLayout(hostAct, 0.78f).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -543,23 +511,7 @@ internal object WhatsAppSettingsInjector {
         pdfUri: android.net.Uri,
         externalIntent: android.content.Intent,
     ) {
-        val hPalette = DialogLayoutHelper.appNativePalette(
-            context = hostAct,
-            bgLight = 0xFFFFFFFF.toInt(),
-            bgDark = 0xFF0B141A.toInt(),
-            cardLight = 0xFFF2F4F7.toInt(),
-            cardDark = 0xFF1F2C34.toInt(),
-            headerLight = 0xFF075E54.toInt(),
-            headerDark = 0xFF1F2C34.toInt(),
-            textPriLight = 0xFF111B21.toInt(),
-            textPriDark = 0xFFE9EDEF.toInt(),
-            textSecLight = 0xFF667781.toInt(),
-            textSecDark = 0xFF8696A0.toInt(),
-            accentLight = 0xFF00A884.toInt(),
-            accentDark = 0xFF00A884.toInt(),
-            dividerLight = 0x1F000000,
-            dividerDark = 0x24FFFFFF,
-        )
+        val hPalette = WhatsAppThemeState.resolveDialogPalette(hostAct)
 
         var pfd: android.os.ParcelFileDescriptor? = null
         var renderer: android.graphics.pdf.PdfRenderer? = null
@@ -745,16 +697,7 @@ internal object WhatsAppSettingsInjector {
         fun str(id: Int, fallback: String): String =
             runCatching { localizedRes?.getString(id) }.getOrNull() ?: fallback
 
-        val palette = DialogLayoutHelper.appNativePalette(
-            context = ctx,
-            bgLight = 0xFFFFFFFF.toInt(), bgDark = 0xFF0B141A.toInt(),
-            cardLight = 0xFFF0F2F5.toInt(), cardDark = 0xFF1F2C34.toInt(),
-            headerLight = 0xFF008069.toInt(), headerDark = 0xFF1F2C34.toInt(),
-            textPriLight = 0xFF111B21.toInt(), textPriDark = 0xFFE9EDEF.toInt(),
-            textSecLight = 0xFF667781.toInt(), textSecDark = 0xFF8696A0.toInt(),
-            accentLight = 0xFF008069.toInt(), accentDark = 0xFF25D366.toInt(),
-            dividerLight = 0xFFE0E4E7.toInt(), dividerDark = 0xFF2A3942.toInt(),
-        )
+        val palette = WhatsAppThemeState.resolveDialogPalette(ctx)
         val isDark = palette.isDark
         val bgColor = palette.bgColor
         val cardColor = palette.cardColor
@@ -939,11 +882,15 @@ internal object WhatsAppSettingsInjector {
             }
             val uiKey = "ui_$key"
             val sw = Switch(ctx).apply {
+                val trackOn = Color.argb(115, Color.red(accent), Color.green(accent), Color.blue(accent))
+                val trackOff = Color.argb(65, Color.red(textSecondary), Color.green(textSecondary), Color.blue(textSecondary))
                 isChecked = if (sp.contains(uiKey)) sp.getBoolean(uiKey, current) else current
                 thumbTintList = ColorStateList.valueOf(if (isChecked) accent else textSecondary)
+                trackTintList = ColorStateList.valueOf(if (isChecked) trackOn else trackOff)
                 setOnCheckedChangeListener { _, checked ->
                     sp.edit().putBoolean(uiKey, checked).apply()
                     thumbTintList = ColorStateList.valueOf(if (checked) accent else textSecondary)
+                    trackTintList = ColorStateList.valueOf(if (checked) trackOn else trackOff)
                     onChange(checked)
                 }
             }
@@ -1008,9 +955,9 @@ internal object WhatsAppSettingsInjector {
         val themeStatusText = TextView(ctx).apply {
             WhatsAppThemeState.syncFromPrefs(ctx)
             text = if (WhatsAppThemeState.enabled) {
-                "On · Colors, chat screen, and navigation bar"
+                "${WhatsAppThemeState.activeThemeDisplayName()} · Tap to customize theme & bar"
             } else {
-                "Off · Tap to customize colors and navigation bar"
+                "Default (Native) · Tap to choose a theme or customize colors"
             }
             textSize = 12f
             setTextColor(textSecondary)
@@ -1170,16 +1117,9 @@ internal object WhatsAppSettingsInjector {
             val footer = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.END
-                setPadding(0, dp(ctx, 8f), 0, 0)
+                setPadding(0, dp(ctx, 10f), 0, 0)
             }
-            footer.addView(TextView(ctx).apply {
-                text = "Cancel"
-                textSize = itemTitleSp
-                setTypeface(Typeface.DEFAULT_BOLD)
-                setTextColor(accent)
-                setPadding(dp(ctx, 12f), dp(ctx, 6f), dp(ctx, 8f), dp(ctx, 6f))
-                setOnClickListener { menuDlg?.dismiss() }
-            })
+            footer.addView(DialogLayoutHelper.createBackPillButton(ctx, palette) { menuDlg?.dismiss() })
             menuCard.addView(footer)
             menuDlg = android.app.AlertDialog.Builder(activity).setView(menuCard).create().apply {
                 window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -1226,6 +1166,9 @@ internal object WhatsAppSettingsInjector {
         }
         addRow(uiCard, "hide_home_tabs", str(R.string.wa_title_hide_home_tabs, "Hide extra home tabs"), str(R.string.wa_desc_hide_home_tabs, "Hide Communities and Calls bottom tabs"), WhatsAppExtraUiFlags.hideHomeTabs, details = "Hides the Communities and Calls tabs from WhatsApp's bottom navigation bar for a cleaner Chats/Updates layout. Restart WhatsApp to apply cleanly.") {
             WhatsAppExtraUiFlags.hideHomeTabs = it
+        }
+        addRow(uiCard, "separate_groups", str(R.string.wa_title_separate_groups, "Separate groups & chats"), str(R.string.wa_desc_separate_groups, "Show Groups in its own dedicated bottom tab"), WhatsAppSeparateGroups.enabled, details = "Splits group chats into a separate Groups tab next to Chats. Restart WhatsApp after toggling.") {
+            WhatsAppSeparateGroups.enabled = it
         }
         addRow(uiCard, "hide_meta_ai", str(R.string.wa_title_hide_meta_ai, "Hide Meta AI"), str(R.string.wa_desc_hide_meta_ai, "Hide Meta AI floating button and prompts"), WhatsAppExtraUiFlags.hideMetaAi, details = "Hides the Meta AI floating action button and Meta AI entry points inside the app.") {
             WhatsAppExtraUiFlags.hideMetaAi = it
@@ -1283,17 +1226,22 @@ internal object WhatsAppSettingsInjector {
         addRow(
             privacyCard,
             "custom_privacy",
-            "Per-contact custom privacy",
-            "Configure hide-read/typing/delivered per chat",
+            str(R.string.wa_title_custom_privacy, "Per-contact custom privacy"),
+            str(R.string.wa_desc_custom_privacy, "Configure hide-read/typing/delivered & call blocking per chat"),
             WhatsAppFeatureFlags.customPrivacy,
-            details = "Adds a 'Custom Privacy' option in the chat 3-dots menu and lets you manage per-contact rules here.",
+            details = "Adds a 'Custom Privacy' option in the chat 3-dots menu to configure hide-read, typing, delivered ticks, and incoming call blocking per contact.",
             subLabel = { "Manage \u25BE" },
             onSubClick = { WhatsAppEnhancedHooks.showCustomPrivacyManagerDialog(ctx) },
         ) {
             WhatsAppFeatureFlags.customPrivacy = it
         }
-        addRow(privacyCard, "presence_indicators", str(R.string.wa_title_presence_indicators, "Presence alerts"), str(R.string.wa_desc_presence_indicators, "Show subtle toast when a saved contact becomes online"), WhatsAppExtraPrivacyFlags.presenceIndicators, details = "Shows a brief toast notification (rate-limited to once every 15s) when a saved contact comes online.") {
+        addRow(privacyCard, "presence_indicators", str(R.string.wa_title_toast_online, "Online contact toast"), str(R.string.wa_desc_toast_online, "Show a toast when a saved contact comes online"), WhatsAppExtraPrivacyFlags.presenceIndicators || WhatsAppFeatureFlags.toastOnline, details = "Displays a brief toast notification when a saved contact comes online (ignores unsaved/unknown numbers and batches simultaneous arrivals).") {
             WhatsAppExtraPrivacyFlags.presenceIndicators = it
+            WhatsAppFeatureFlags.toastOnline = it
+            sp.edit().putBoolean("toast_online", it).apply()
+        }
+        addRow(privacyCard, "strip_document_exif", str(R.string.wa_title_strip_document_exif, "Strip image EXIF metadata"), str(R.string.wa_desc_strip_document_exif, "Remove GPS and camera metadata when sending images/documents"), WhatsAppExtraFeatures.stripDocumentExif, details = "Strips EXIF, GPS, XMP, and comment metadata from JPEG/PNG images opened through WhatsApp's document/media picker before upload.") {
+            WhatsAppExtraFeatures.stripDocumentExif = it
         }
 
         val generalCard = addSection("Chats & Messaging")
@@ -1418,9 +1366,6 @@ internal object WhatsAppSettingsInjector {
         addRow(generalCard, "custom_time_seconds", str(R.string.wa_title_custom_time_seconds, "Show seconds in timestamps"), str(R.string.wa_desc_custom_time_seconds, "Display HH:mm:ss on message timestamps"), WhatsAppFeatureFlags.customTimeSeconds, details = "Appends seconds to message timestamps in chats.") {
             WhatsAppFeatureFlags.customTimeSeconds = it
         }
-        addRow(generalCard, "toast_online", str(R.string.wa_title_toast_online, "Online contact toast"), str(R.string.wa_desc_toast_online, "Show a toast when a saved contact comes online"), WhatsAppFeatureFlags.toastOnline, details = "Displays a brief toast notification when a saved contact comes online (ignores unsaved/unknown numbers).") {
-            WhatsAppFeatureFlags.toastOnline = it
-        }
         addRow(generalCard, "toast_viewed_status", str(R.string.wa_title_toast_viewed_status, "Status viewed toast"), str(R.string.wa_desc_toast_viewed_status, "Show a toast when someone views your status"), WhatsAppFeatureFlags.toastViewedStatus, details = "Displays a toast notification when a contact views one of your status updates.") {
             WhatsAppFeatureFlags.toastViewedStatus = it
         }
@@ -1447,6 +1392,12 @@ internal object WhatsAppSettingsInjector {
         }
         addRow(generalCard, "voice_note_transcript", str(R.string.wa_title_voice_note_transcript, "Voice note transcription"), str(R.string.wa_desc_voice_note_transcript, "Enable voice note transcription feature flags"), WhatsAppExtraChatFlags.voiceNoteTranscript, details = "Enables WhatsApp's built-in voice note transcription AB props (requires language model download inside WhatsApp Settings → Chats → Voice message transcripts).") {
             WhatsAppExtraChatFlags.voiceNoteTranscript = it
+        }
+        addRow(generalCard, "chat_stats", str(R.string.wa_title_chat_stats, "Chat statistics"), str(R.string.wa_desc_chat_stats, "Add Chat statistics to the conversation overflow menu"), WhatsAppExtraFeatures.chatStats, details = "Adds a Chat statistics option in the conversation 3-dots menu showing total, sent/received, media breakdown, and date range.") {
+            WhatsAppExtraFeatures.chatStats = it
+        }
+        addRow(generalCard, "reaction_history", str(R.string.wa_title_reaction_history, "Reaction history"), str(R.string.wa_desc_reaction_history, "Track added, changed, and removed message reactions"), WhatsAppExtraFeatures.reactionHistory, details = "Records reaction changes on messages and adds a Reaction History option when selecting a message.") {
+            WhatsAppExtraFeatures.reactionHistory = it
         }
 
         val mediaCard = addSection(str(R.string.wa_section_media, "Media & Downloads"))
@@ -1490,12 +1441,85 @@ internal object WhatsAppSettingsInjector {
         addRow(mediaCard, "parallel_downloads", str(R.string.wa_title_parallel_downloads, "Parallel media downloads"), str(R.string.wa_desc_parallel_downloads, "Increase concurrent media download threads"), WhatsAppExtraChatFlags.parallelDownloads, details = "Increases small media download ThreadPoolExecutor core pool sizes (1–2 -> 6) so multiple media items download simultaneously.") {
             WhatsAppExtraChatFlags.parallelDownloads = it
         }
+        addRow(mediaCard, "remove_caption_limit", str(R.string.wa_title_remove_caption_limit, "Remove media caption limit"), str(R.string.wa_desc_remove_caption_limit, "Allow unlimited caption length for photos, videos & documents"), WhatsAppExtraFeatures.removeCaptionLimit, details = "Removes the 700/1024 character length limit on media and status captions and hides the character counter. Warning: sending abnormally long captions to WhatsApp servers may trigger account flags — use with caution.", banWarning = true) {
+            WhatsAppExtraFeatures.removeCaptionLimit = it
+        }
+        addRow(mediaCard, "unsupported_audio_transcode", str(R.string.wa_title_unsupported_audio_transcode, "Transcode unsupported audio"), str(R.string.wa_desc_unsupported_audio_transcode, "Force audio transcoding for incompatible AAC video tracks"), WhatsAppExtraFeatures.unsupportedAudioTranscode, details = "Detects unsupported AAC object types in outgoing videos and forces WhatsApp to transcode audio so videos don't lose sound.") {
+            WhatsAppExtraFeatures.unsupportedAudioTranscode = it
+        }
 
         val statusCallsCard = addSection("Status & Calls")
-        addRow(statusCallsCard, "call_privacy_advanced", str(R.string.wa_title_call_privacy_advanced, "Advanced call privacy"), str(R.string.wa_desc_call_privacy_advanced, "Use silent/no-internet call rejection mode"), WhatsAppExtraStatusCallsFlags.callPrivacyAdvanced, isFirst = true, details = "Uses silent reject code 0 when rejecting calls via Voip.rejectCall.") {
+        var refreshCallPrivacyChip: (() -> Unit)? = null
+        fun callPrivacyChipText(): String = when (WhatsAppExtraStatusCallsFlags.callPrivacyMode) {
+            1 -> "Reject: Busy \u25BE"
+            2 -> "Reject: Decline \u25BE"
+            else -> "Reject: Silent \u25BE"
+        }
+        fun showCallPrivacySubmenu() {
+            showOptionSubmenu(
+                menuTitle = "Advanced call privacy mode",
+                menuSubtitle = "Choose the rejection code sent when declining or blocking WhatsApp calls",
+                options = listOf(
+                    Triple("0", "Silent / No-internet (Recommended)", "Sends reject code 0 so the caller sees no answer instead of a declined call"),
+                    Triple("1", "Busy", "Sends reject code 1 so the caller sees line busy"),
+                    Triple("2", "Standard decline", "Sends reject code 2 for normal call decline"),
+                ),
+                selectedValue = WhatsAppExtraStatusCallsFlags.callPrivacyMode.toString(),
+            ) { value ->
+                val mode = value.toIntOrNull() ?: 0
+                WhatsAppExtraStatusCallsFlags.callPrivacyMode = mode
+                WhatsAppPrefs.putString(ctx, "call_privacy_mode", value)
+                refreshCallPrivacyChip?.invoke()
+            }
+        }
+        refreshCallPrivacyChip = addRow(
+            statusCallsCard,
+            "call_privacy_advanced",
+            str(R.string.wa_title_call_privacy_advanced, "Advanced call privacy"),
+            str(R.string.wa_desc_call_privacy_advanced, "Use silent/no-internet call rejection mode"),
+            WhatsAppExtraStatusCallsFlags.callPrivacyAdvanced,
+            isFirst = true,
+            details = "Overrides the Voip.rejectCall reason code when rejecting calls. Tap the mode pill to switch between Silent (0), Busy (1), and Standard decline (2).",
+            subLabel = { callPrivacyChipText() },
+            onSubClick = { showCallPrivacySubmenu() },
+        ) {
             WhatsAppExtraStatusCallsFlags.callPrivacyAdvanced = it
         }
-        addRow(statusCallsCard, "call_recording", str(R.string.wa_title_call_recording, "Call recording"), str(R.string.wa_desc_call_recording, "Record WhatsApp calls to Downloads/NexFusion/CallRecordings"), WhatsAppExtraStatusCallsFlags.callRecording, details = "Automatically starts a VOICE_COMMUNICATION MediaRecorder when VoipActivity starts and saves .m4a recordings to /sdcard/Download/NexFusion/CallRecordings/.") {
+        addRow(statusCallsCard, "volume_call_mute", str(R.string.wa_title_volume_call_mute, "Mute call ringtone with volume"), str(R.string.wa_desc_volume_call_mute, "Silence incoming call ringtone using volume keys outside full screen"), WhatsAppExtraFeatures.volumeCallMute, details = "Allows pressing Volume Down/Up to silence an incoming WhatsApp call ringtone even when the call is not in full-screen view.") {
+            WhatsAppExtraFeatures.volumeCallMute = it
+        }
+        var refreshCallRecordChip: (() -> Unit)? = null
+        fun callRecordChipText(): String = when (WhatsAppExtraStatusCallsFlags.callRecordingSource) {
+            "mic" -> "Source: Mic \u25BE"
+            "voice_call" -> "Source: Voice Call \u25BE"
+            else -> "Source: VoIP \u25BE"
+        }
+        fun showCallRecordSubmenu() {
+            showOptionSubmenu(
+                menuTitle = "Call recording audio source",
+                menuSubtitle = "Choose how WhatsApp call audio is captured and saved to Downloads/NexFusion/CallRecordings",
+                options = listOf(
+                    Triple("voice_comm", "Voice Communication (Recommended)", "Uses Android's VoIP audio source (44.1 kHz AAC .m4a); best compatibility without extra audio routing"),
+                    Triple("mic", "Microphone", "Records via device microphone; useful if VoIP source captures only one side on your ROM"),
+                    Triple("voice_call", "Voice Call stream", "Captures raw system call audio stream (requires root/privileged audio support on some devices; falls back to Mic if blocked)"),
+                ),
+                selectedValue = WhatsAppExtraStatusCallsFlags.callRecordingSource,
+            ) { value ->
+                WhatsAppExtraStatusCallsFlags.callRecordingSource = value
+                WhatsAppPrefs.putString(ctx, "call_recording_source", value)
+                refreshCallRecordChip?.invoke()
+            }
+        }
+        refreshCallRecordChip = addRow(
+            statusCallsCard,
+            "call_recording",
+            str(R.string.wa_title_call_recording, "Call recording"),
+            str(R.string.wa_desc_call_recording, "Record WhatsApp calls to Downloads/NexFusion/CallRecordings"),
+            WhatsAppExtraStatusCallsFlags.callRecording,
+            details = "Automatically starts recording when a WhatsApp voice or video call screen opens and stops when the call ends, saving 44.1 kHz AAC .m4a files to /sdcard/Download/NexFusion/CallRecordings/. Tap the source pill to choose between VoIP, Microphone, or Voice Call stream.",
+            subLabel = { callRecordChipText() },
+            onSubClick = { showCallRecordSubmenu() },
+        ) {
             WhatsAppExtraStatusCallsFlags.callRecording = it
         }
         addRow(statusCallsCard, "copy_status_text", str(R.string.wa_title_copy_status_text, "Copy status text"), str(R.string.wa_desc_copy_status_text, "Long-press status text or captions to copy"), WhatsAppExtraStatusCallsFlags.copyStatusText, details = "Long-press any text status or media status caption to copy its text to the clipboard.") {

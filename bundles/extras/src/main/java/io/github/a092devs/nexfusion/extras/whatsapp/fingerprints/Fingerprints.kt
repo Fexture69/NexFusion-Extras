@@ -1,3 +1,9 @@
+// Fingerprints inspired by Dev4Mod/WaEnhancer, WaEnhancerX/WaEnhancer, and cq61tech/WhatsPosed (GPL-3.0).
+// https://github.com/Dev4Mod/WaEnhancer
+// https://github.com/WaEnhancerX/WaEnhancer
+// https://github.com/cq61tech/WhatsPosed
+// Modified by a092devs for NexFusion Extras, December 2026.
+
 package io.github.a092devs.nexfusion.extras.whatsapp.fingerprints
 
 import io.github.a092devs.nexfusion.morphe.findClassDirect

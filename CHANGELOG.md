@@ -4,6 +4,16 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.72
+
+- **WhatsApp**
+  - Rebuilt **Theme Manager** with theme presets (iOS 27, MIUIX, Material Expressive, SkeuoUI, Custom), themed submenus, AMOLED black, transparent bars, custom colors, and JSON export/import
+  - Added **Separate Groups & Chats**
+  - Added **Chat Statistics**
+  - Added **Remove Media Caption Limit**, **Transcode Unsupported Audio**, and **Mute Call Ringtone with Volume**
+  - Added mode/source submenus for **Advanced Call Privacy** and **Call Recording**
+  - Added per-contact incoming call blocking to **Per-contact custom privacy**
+
 ## 1.0.71
 
 - **WhatsApp**

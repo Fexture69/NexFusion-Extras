@@ -1,3 +1,8 @@
+// Inspired by Dev4Mod/WaEnhancer and WaEnhancerX/WaEnhancer (GPL-3.0).
+// https://github.com/Dev4Mod/WaEnhancer
+// https://github.com/WaEnhancerX/WaEnhancer
+// Modified by a092devs for NexFusion Extras, December 2026.
+
 package io.github.a092devs.nexfusion.extras.whatsapp
 
 import io.github.a092devs.nexfusion.PatchExecutor

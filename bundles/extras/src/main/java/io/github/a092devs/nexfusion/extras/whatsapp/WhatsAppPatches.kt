@@ -896,7 +896,7 @@ internal object WhatsAppConversationActions {
                 }
             }
             if (keyCls != null && keyCls.isInstance(target)) {
-                for (name in arrayOf("id", "keyId", "messageId", "A01", "A00")) {
+                for (name in arrayOf("id", "keyId", "messageId", "A02", "A01", "A00")) {
                     val f = runCatching { target.javaClass.getDeclaredField(name) }.getOrNull() ?: continue
                     if (f.type == String::class.java) {
                         f.isAccessible = true
@@ -1064,13 +1064,9 @@ internal object WhatsAppConversationActions {
             }
         }.onFailure { PatcherLog.error(it) { "WhatsApp: RecyclerView.setAdapter hook failed" } }
 
-        // Add "Translate Chat" to Conversation 3-dots menu
-        XposedBridge.hookAllMethods(MenuInflater::class.java, "inflate", object : XC_MethodHook() {
-            override fun afterHookedMethod(param: MethodHookParam) {
-                if (!WhatsAppFeatureFlags.translateMessages) return
-                val act = currentConv.get() ?: return
-                val menu = param.args.getOrNull(1) as? Menu ?: return
-                if (menu.findItem(0x7F901008) != null) return
+        // Add "Translate Chat" and "Chat Statistics" to Conversation 3-dots menu
+        fun injectConversationOverflowMenu(act: Activity, menu: Menu) {
+            if (WhatsAppFeatureFlags.translateMessages && menu.findItem(0x7F901008) == null) {
                 val item = menu.add(0, 0x7F901008, 998, "Translate Chat")
                 item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
                 item.setOnMenuItemClickListener {
@@ -1085,6 +1081,52 @@ internal object WhatsAppConversationActions {
                         }
                     }
                     true
+                }
+            }
+            if (WhatsAppExtraFeatures.chatStats && menu.findItem(0x7F901018) == null) {
+                val statsItem = menu.add(0, 0x7F901018, 999, "Chat statistics")
+                statsItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+                statsItem.setOnMenuItemClickListener {
+                    WhatsAppExtraFeatures.showChatStatsForConversation(act)
+                    true
+                }
+            }
+        }
+
+        XposedBridge.hookAllMethods(MenuInflater::class.java, "inflate", object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val act = currentConv.get() ?: return
+                val menu = param.args.getOrNull(1) as? Menu ?: return
+                injectConversationOverflowMenu(act, menu)
+            }
+        })
+
+        XposedBridge.hookAllMethods(Activity::class.java, "onCreateOptionsMenu", object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val act = param.thisObject as? Activity ?: return
+                if (!act.javaClass.simpleName.contains("Conversation", ignoreCase = true)) return
+                val menu = param.args.getOrNull(0) as? Menu ?: return
+                injectConversationOverflowMenu(act, menu)
+            }
+        })
+
+        XposedBridge.hookAllMethods(Activity::class.java, "onPrepareOptionsMenu", object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val act = param.thisObject as? Activity ?: return
+                if (!act.javaClass.simpleName.contains("Conversation", ignoreCase = true)) return
+                val menu = param.args.getOrNull(0) as? Menu ?: return
+                injectConversationOverflowMenu(act, menu)
+            }
+        })
+
+        XposedBridge.hookAllMethods(Activity::class.java, "onOptionsItemSelected", object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val act = param.thisObject as? Activity ?: return
+                if (!act.javaClass.simpleName.contains("Conversation", ignoreCase = true)) return
+                val item = param.args.getOrNull(0) as? MenuItem ?: return
+                if (item.itemId == 0x7F901018 && WhatsAppExtraFeatures.chatStats) {
+                    WhatsAppExtraFeatures.showChatStatsForConversation(act)
+                    param.result = true
                 }
             }
         })
@@ -1108,6 +1150,21 @@ internal object WhatsAppConversationActions {
                         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
                         item.setOnMenuItemClickListener {
                             WhatsAppMediaHelper.showMediaPreviewDialog(act, selectedMsg)
+                            mode.finish()
+                            true
+                        }
+                    }
+                }
+
+                if (WhatsAppExtraFeatures.reactionHistory && selectedMsg != null &&
+                    menu.findItem(0x7F901019) == null
+                ) {
+                    val key = resolveOriginalMsgKey(selectedMsg)
+                    if (key.isNotBlank()) {
+                        val item = menu.add(0, 0x7F901019, 997, "Reaction History")
+                        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+                        item.setOnMenuItemClickListener {
+                            WhatsAppExtraFeatures.showReactionHistoryDialog(act, key)
                             mode.finish()
                             true
                         }
@@ -1704,7 +1761,8 @@ private object WhatsAppBootstrap {
         WhatsAppFeatureFlags.downloadProfile = WhatsAppPrefs.getBool(appContext, "download_profile", WhatsAppFeatureFlags.downloadProfile)
         WhatsAppFeatureFlags.mediaPreview = WhatsAppPrefs.getBool(appContext, "media_preview", WhatsAppFeatureFlags.mediaPreview)
         WhatsAppFeatureFlags.showLastSeenOnline = WhatsAppPrefs.getBool(appContext, "show_last_seen_online", WhatsAppFeatureFlags.showLastSeenOnline)
-        WhatsAppFeatureFlags.toastOnline = WhatsAppPrefs.getBool(appContext, "toast_online", WhatsAppFeatureFlags.toastOnline)
+        WhatsAppFeatureFlags.toastOnline = WhatsAppPrefs.getBool(appContext, "toast_online", WhatsAppFeatureFlags.toastOnline) ||
+            WhatsAppPrefs.getBool(appContext, "presence_indicators", false)
         WhatsAppFeatureFlags.toastViewedStatus = WhatsAppPrefs.getBool(appContext, "toast_viewed_status", WhatsAppFeatureFlags.toastViewedStatus)
         WhatsAppFeatureFlags.toastViewedMessage = WhatsAppPrefs.getBool(appContext, "toast_viewed_message", WhatsAppFeatureFlags.toastViewedMessage)
         WhatsAppFeatureFlags.toastDeletedStatus = WhatsAppPrefs.getBool(appContext, "toast_deleted_status", WhatsAppFeatureFlags.toastDeletedStatus)
@@ -1744,6 +1802,8 @@ private object WhatsAppBootstrap {
 
         syncAudioToStickerProps(patchExecutor)
         WhatsAppThemeHooks.ensureHooked(patchExecutor, appContext)
+        WhatsAppExtraFeatures.ensureHooked(patchExecutor, appContext)
+        WhatsAppSeparateGroups.ensureHooked(patchExecutor, appContext, classLoader)
 
         WhatsAppPrivacyState.ensureFreezeHooked(patchExecutor)
         WhatsAppPrivacyState.ensureTypingHooked(patchExecutor)
@@ -1766,6 +1826,7 @@ private object WhatsAppBootstrap {
         WhatsAppEnhancedHooks.ensureCoverPhotoDownloaderHooked(appContext, classLoader)
         WhatsAppEnhancedHooks.ensureNewChatAndCustomPrivacyMenusHooked(appContext)
         WhatsAppEnhancedHooks.ensureCustomDpiHooked()
+        ensureCallBlockHooked(patchExecutor)
         val fmCls = runCatching { with(patchExecutor) { ::wa_fmessageClass.clazz } }.getOrNull()
         WhatsAppEnhancedHooks.ensureConversationRowEnhancementsHooked(appContext, classLoader, fmCls)
         ensureUpdatesFilterHooked(patchExecutor, appContext, classLoader)
@@ -2065,6 +2126,7 @@ private object WhatsAppBootstrap {
             val cls = with(patchExecutor) { ::wa_antiRevokeFStatusClass.clazz }
             for (m in cls.declaredMethods) {
                 if (m.parameterCount >= 2 && (Enum::class.java.isAssignableFrom(m.returnType) || m.returnType == Int::class.javaObjectType)) {
+                    android.util.Log.i("NexFusion", "WhatsApp AntiRevokeStatus hooked -> ${cls.name}#${m.name}")
                     XposedBridge.hookMethod(m, object : XC_MethodHook() {
                         override fun beforeHookedMethod(param: MethodHookParam) {
                             if (!WhatsAppFeatureFlags.antiRevokeStatus && !WhatsAppFeatureFlags.toastDeletedStatus) return
@@ -2121,6 +2183,7 @@ private object WhatsAppBootstrap {
                                 WhatsAppConversationActions.extractStatusKeyId(param.args, statusKeyCls)
                             }
                             if (!key.isNullOrBlank()) {
+                                android.util.Log.i("NexFusion", "WhatsApp AntiRevokeStatus: marked revoked key=$key")
                                 WhatsAppConversationActions.markRevoked(appContext, key)
                             }
                             if (msg != null) {
@@ -2270,6 +2333,7 @@ private object WhatsAppBootstrap {
             }
 
             WhatsAppToastsAndStatusHooks.ensureStatusPlaybackBindHooked(
+                patchExecutor = patchExecutor,
                 appContext = appContext,
                 classLoader = appContext.classLoader,
                 resolveRevoked = { args, fragmentObj ->
@@ -2317,6 +2381,7 @@ private object WhatsAppBootstrap {
                     foundTs
                 },
             ) { act, decor, isRev, ts ->
+                android.util.Log.i("NexFusion", "WhatsApp StatusPlaybackBind: bound isRev=$isRev ts=$ts act=${act.javaClass.simpleName}")
                 decor.post { checkRevokedStatusUi(act, decor, forceRevoked = isRev, postedAtMs = ts) }
             }
 
@@ -3239,7 +3304,9 @@ val WaNexFusionSettings = patch(
     WhatsAppExtraPrivacyFlags.screenshotBypass = WhatsAppPrefs.getBool(appContext, "screenshot_bypass", false)
     WhatsAppExtraPrivacyFlags.hideArchived = WhatsAppPrefs.getBool(appContext, "hide_archived", false)
     WhatsAppExtraPrivacyFlags.lockedChatsPrivacy = WhatsAppPrefs.getBool(appContext, "locked_chats_privacy", false)
-    WhatsAppExtraPrivacyFlags.presenceIndicators = WhatsAppPrefs.getBool(appContext, "presence_indicators", false)
+    WhatsAppExtraPrivacyFlags.presenceIndicators = WhatsAppPrefs.getBool(appContext, "presence_indicators", false) ||
+        WhatsAppPrefs.getBool(appContext, "toast_online", false)
+    WhatsAppFeatureFlags.toastOnline = WhatsAppExtraPrivacyFlags.presenceIndicators
 
     WhatsAppExtraChatFlags.jumpFirstMessage = WhatsAppPrefs.getBool(appContext, "jump_first_message", false)
     WhatsAppExtraChatFlags.stickerConfirm = WhatsAppPrefs.getBool(appContext, "sticker_confirm", false)
@@ -3253,7 +3320,9 @@ val WaNexFusionSettings = patch(
     WhatsAppExtraStatusCallsFlags.copyStatusText = WhatsAppPrefs.getBool(appContext, "copy_status_text", false)
     WhatsAppExtraStatusCallsFlags.textStatusComposer = WhatsAppPrefs.getBool(appContext, "text_status_composer", false)
     WhatsAppExtraStatusCallsFlags.callRecording = WhatsAppPrefs.getBool(appContext, "call_recording", false)
+    WhatsAppExtraStatusCallsFlags.callRecordingSource = WhatsAppPrefs.getString(appContext, "call_recording_source", "voice_comm")
     WhatsAppExtraStatusCallsFlags.callPrivacyAdvanced = WhatsAppPrefs.getBool(appContext, "call_privacy_advanced", false)
+    WhatsAppExtraStatusCallsFlags.callPrivacyMode = WhatsAppPrefs.getString(appContext, "call_privacy_mode", "0").toIntOrNull() ?: 0
 
     WhatsAppExtraUiFlags.hideHomeTabs = WhatsAppPrefs.getBool(appContext, "hide_home_tabs", false)
     WhatsAppExtraUiFlags.customDpiTime = WhatsAppPrefs.getBool(appContext, "custom_dpi_time", false)
@@ -3602,6 +3671,35 @@ val WaHdMediaQuality = patch(
     }.onFailure { PatcherLog.error(it) { "WhatsApp: HdMediaQuality failed" } }
 }
 
+private val callReceivedHooked = AtomicBoolean(false)
+
+private fun ensureCallBlockHooked(patchExecutor: PatchExecutor) {
+    if (!callReceivedHooked.compareAndSet(false, true)) return
+    runCatching {
+        val m = with(patchExecutor) { ::wa_callReceivedMethod.method }
+        XposedBridge.hookMethod(m, object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (WhatsAppFeatureFlags.blockCalls) {
+                    param.result = null
+                    return
+                }
+                if (WhatsAppFeatureFlags.customPrivacy) {
+                    for (arg in param.args) {
+                        if (arg == null) continue
+                        val jid = WhatsAppToastsAndStatusHooks.extractRawJid(arg)
+                            ?: (arg as? String)?.takeIf { it.contains("@") }
+                            ?: continue
+                        if (WhatsAppEnhancedHooks.shouldBlockCallsFor(jid)) {
+                            param.result = null
+                            return
+                        }
+                    }
+                }
+            }
+        })
+    }.onFailure { PatcherLog.error(it) { "WhatsApp: BlockCalls failed" } }
+}
+
 val WaBlockCalls = patch(
     name = "Block incoming calls",
     description = "Blocks incoming WhatsApp voice and video calls automatically.",
@@ -3610,13 +3708,7 @@ val WaBlockCalls = patch(
     WhatsAppPrefs.markPatchEnabled(appContext, "block_calls")
     WhatsAppFeatureFlags.blockCalls = WhatsAppPrefs.getBool(appContext, "block_calls", true)
     WhatsAppBootstrap.syncAndEnsureCoreHooks(this, classLoader, appContext)
-    runCatching {
-        XposedBridge.hookMethod(::wa_callReceivedMethod.method, object : XC_MethodHook() {
-            override fun beforeHookedMethod(param: MethodHookParam) {
-                if (WhatsAppFeatureFlags.blockCalls) param.result = null
-            }
-        })
-    }.onFailure { PatcherLog.error(it) { "WhatsApp: BlockCalls failed" } }
+    ensureCallBlockHooked(this)
 }
 
 val WaShowLastSeenOnline = patch(
@@ -3913,7 +4005,8 @@ private object WhatsAppPrivacyExtraHooks {
                 val lastToastPerJid = ConcurrentHashMap<String, Long>()
                 XposedBridge.hookMethod(method, object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
-                        if (!WhatsAppExtraPrivacyFlags.presenceIndicators) return
+                        if (!(WhatsAppExtraPrivacyFlags.presenceIndicators || WhatsAppFeatureFlags.toastOnline)) return
+                        if (WhatsAppToastsAndStatusHooks.isToastOnlineActive()) return
                         val rawJid = param.args.firstOrNull()?.toString() ?: return
                         if (!rawJid.endsWith("@s.whatsapp.net")) return
                         val savedName = WhatsAppToastsAndStatusHooks.resolveSavedContactName(context, rawJid) ?: return
@@ -4410,7 +4503,9 @@ internal object WhatsAppExtraStatusCallsFlags {
     @Volatile var copyStatusText = false
     @Volatile var textStatusComposer = false
     @Volatile var callRecording = false
+    @Volatile var callRecordingSource = "voice_comm"
     @Volatile var callPrivacyAdvanced = false
+    @Volatile var callPrivacyMode = 0
 }
 
 private object WhatsAppStatusCallsHooks {
@@ -4525,15 +4620,37 @@ private object WhatsAppStatusCallsHooks {
                 "NexFusion/CallRecordings"
             ).apply { mkdirs() }
             val outFile = File(dir, "WA_Call_${System.currentTimeMillis()}.m4a")
-            val recorder = MediaRecorder().apply {
-                setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setAudioEncodingBitRate(128_000)
-                setAudioSamplingRate(44_100)
-                setOutputFile(outFile.absolutePath)
-                prepare()
-                start()
+            val sourceCode = when (WhatsAppExtraStatusCallsFlags.callRecordingSource) {
+                "mic" -> MediaRecorder.AudioSource.MIC
+                "voice_call" -> MediaRecorder.AudioSource.VOICE_CALL
+                else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
+            }
+            val recorder = try {
+                MediaRecorder().apply {
+                    setAudioSource(sourceCode)
+                    setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                    setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                    setAudioEncodingBitRate(128_000)
+                    setAudioSamplingRate(44_100)
+                    setOutputFile(outFile.absolutePath)
+                    prepare()
+                    start()
+                }
+            } catch (e: Throwable) {
+                if (sourceCode != MediaRecorder.AudioSource.MIC) {
+                    MediaRecorder().apply {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioEncodingBitRate(128_000)
+                        setAudioSamplingRate(44_100)
+                        setOutputFile(outFile.absolutePath)
+                        prepare()
+                        start()
+                    }
+                } else {
+                    throw e
+                }
             }
             activeRecorder = recorder
             Toast.makeText(context, "Call recording started", Toast.LENGTH_SHORT).show()
@@ -4561,7 +4678,7 @@ private object WhatsAppStatusCallsHooks {
                     if (!WhatsAppExtraStatusCallsFlags.callPrivacyAdvanced) return
                     // Keep call state silent or custom reject code when advanced call privacy is active
                     if (param.args.size >= 3 && param.args[2] is Int) {
-                        param.args[2] = 0
+                        param.args[2] = WhatsAppExtraStatusCallsFlags.callPrivacyMode
                     }
                 }
             })
@@ -5643,6 +5760,8 @@ internal object WhatsAppToastsAndStatusHooks {
         }
     }
 
+    fun isToastOnlineActive(): Boolean = toastOnlineHooked.get()
+
     fun ensureToastOnlineHooked(patchExecutor: PatchExecutor, appContext: Context, classLoader: ClassLoader) {
         if (!toastOnlineHooked.compareAndSet(false, true)) return
         runCatching {
@@ -5664,7 +5783,7 @@ internal object WhatsAppToastsAndStatusHooks {
                     android.util.Log.i("NexFusion", "WhatsApp ToastOnline hooked -> ${method.declaringClass.name}#${method.name}")
                     XposedBridge.hookMethod(method, object : XC_MethodHook() {
                         override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (!WhatsAppFeatureFlags.toastOnline) return
+                            if (!(WhatsAppFeatureFlags.toastOnline || WhatsAppExtraPrivacyFlags.presenceIndicators)) return
                             var jid: String? = null
                             val first = param.args.firstOrNull()
                             if (first is Message) {
@@ -6074,6 +6193,7 @@ internal object WhatsAppToastsAndStatusHooks {
     }
 
     fun ensureStatusPlaybackBindHooked(
+        patchExecutor: PatchExecutor,
         appContext: Context,
         classLoader: ClassLoader,
         resolveRevoked: (Array<Any?>, Any) -> Boolean,
@@ -6081,34 +6201,45 @@ internal object WhatsAppToastsAndStatusHooks {
         onStatusBound: (Activity, View, Boolean, Long) -> Unit,
     ) {
         if (!statusPlaybackBindHooked.compareAndSet(false, true)) return
-        val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
-            runCatching {
-                val fragmentCls = XposedHelpers.findClassIfExists(
+        runCatching {
+            val refreshMethod = patchExecutor.dexkit.getMethodDirectOrNull("wa_status_playback_refresh") {
+                findMethod {
+                    matcher { usingStrings("playbackFragment/refreshCurrentPageSubTitle message is empty") }
+                }.firstOrNull()
+            }?.getMethodInstance(classLoader)
+
+            val fragmentCls = refreshMethod?.declaringClass
+                ?: XposedHelpers.findClassIfExists(
                     "com.whatsapp.status.playback.fragment.StatusPlaybackContactFragment",
                     classLoader,
-                ) ?: return@execute
+                )
+            if (fragmentCls == null) {
+                android.util.Log.w("NexFusion", "WhatsApp StatusPlaybackBind: fragment class not found")
+                return
+            }
 
-                val targetMethods = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    val refreshMethod = bridge.findMethod {
-                        matcher { usingStrings("playbackFragment/refreshCurrentPageSubTitle message is empty") }
-                    }.firstOrNull() ?: return@use emptyList()
-                    val list = mutableListOf(refreshMethod.getMethodInstance(classLoader))
-                    for (inv in refreshMethod.invokes) {
-                        val m = runCatching { inv.getMethodInstance(classLoader) }.getOrNull() ?: continue
-                        if (Modifier.isStatic(m.modifiers) &&
-                            m.parameterCount > 1 &&
-                            m.declaringClass == fragmentCls &&
-                            m.parameterTypes.contains(fragmentCls)
-                        ) {
-                            list += m
-                        }
-                    }
-                    list
+            val staticBindMethod = patchExecutor.dexkit.getMethodDirectOrNull("wa_status_playback_static_bind") {
+                val refresh = findMethod {
+                    matcher { usingStrings("playbackFragment/refreshCurrentPageSubTitle message is empty") }
+                }.firstOrNull()
+                refresh?.invokes?.firstOrNull { inv ->
+                    inv.isMethod &&
+                        inv.className == fragmentCls.name &&
+                        inv.paramCount > 1 &&
+                        inv.paramTypeNames.contains(fragmentCls.name)
                 }
+            }?.getMethodInstance(classLoader)
 
-                for (m in targetMethods) {
-                    XposedBridge.hookMethod(m, object : XC_MethodHook() {
+            val list = listOfNotNull(refreshMethod, staticBindMethod)
+                .distinctBy { "${it.declaringClass.name}#${it.name}#${it.parameterTypes.joinToString()}" }
+            if (list.isEmpty()) {
+                android.util.Log.w("NexFusion", "WhatsApp StatusPlaybackBind: no matching methods found")
+                return
+            }
+
+            for (m in list) {
+                android.util.Log.i("NexFusion", "WhatsApp StatusPlaybackBind hooked -> ${m.declaringClass.name}#${m.name}")
+                XposedBridge.hookMethod(m, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             val fragmentObj = param.thisObject
                                 ?: param.args.firstOrNull { fragmentCls.isInstance(it) }
@@ -6144,10 +6275,9 @@ internal object WhatsAppToastsAndStatusHooks {
                             }
                             onStatusBound(activity, decor, isRev, ts)
                         }
-                    })
-                }
-            }.onFailure { PatcherLog.info(it) { "WhatsApp: StatusPlayback bind hook skipped" } }
-        }
+                })
+            }
+        }.onFailure { android.util.Log.w("NexFusion", "WhatsApp StatusPlaybackBind hook skipped", it) }
     }
 
     fun applyStatusExpirationText(tv: TextView, postedAtMs: Long) {
@@ -6309,6 +6439,18 @@ internal object WhatsAppEnhancedHooks {
     private const val TAG_ONLINE_DOT = "nf_wa_online_dot"
     private const val TAG_VIDEO_NOTE_DL = "nf_wa_videonote_dl"
     private const val TAG_DOUBLE_TAP_WIRED = 0x4E464454
+
+    fun shouldBlockCallsFor(jid: String?): Boolean {
+        if (jid.isNullOrBlank()) return false
+        if (perContactPrivacy[jid]?.contains("block_calls") == true) return true
+        val user = jid.substringBefore("@")
+        if (user.isNotBlank()) {
+            for ((k, v) in perContactPrivacy) {
+                if (k.substringBefore("@") == user && v.contains("block_calls")) return true
+            }
+        }
+        return false
+    }
 
     fun loadCustomPrivacy(context: Context) {
         val raw = WhatsAppPrefs.getString(context, PREF_CUSTOM_PRIVACY, "")
@@ -6671,11 +6813,7 @@ internal object WhatsAppEnhancedHooks {
         loadCustomPrivacy(activity)
         val d = activity.resources.displayMetrics.density
         fun dp(v: Float) = (v * d).toInt()
-        val pal = io.github.a092devs.nexfusion.extras.common.DialogLayoutHelper.resolveThemePalette(
-            activity,
-            0xFF008069.toInt(),
-            0xFF25D366.toInt(),
-        )
+        val pal = WhatsAppThemeState.resolveDialogPalette(activity)
         val bgColor = pal.bgColor
         val cardColor = pal.cardColor
         val textPrimary = pal.textPrimary
@@ -6854,11 +6992,7 @@ internal object WhatsAppEnhancedHooks {
         val set = perContactPrivacy.getOrPut(jid) { mutableSetOf() }
         val d = activity.resources.displayMetrics.density
         fun dp(v: Float) = (v * d).toInt()
-        val pal = io.github.a092devs.nexfusion.extras.common.DialogLayoutHelper.resolveThemePalette(
-            activity,
-            0xFF008069.toInt(),
-            0xFF25D366.toInt(),
-        )
+        val pal = WhatsAppThemeState.resolveDialogPalette(activity)
         val bgColor = pal.bgColor
         val cardColor = pal.cardColor
         val textPrimary = pal.textPrimary
@@ -6902,6 +7036,7 @@ internal object WhatsAppEnhancedHooks {
             "hide_read" to "Hide blue read ticks for this chat",
             "hide_typing" to "Hide typing & recording for this chat",
             "hide_delivered" to "Hide delivered ticks for this chat",
+            "block_calls" to "Block incoming calls from this contact",
         )
         for ((key, label) in options) {
             val row = LinearLayout(activity).apply {
@@ -6916,9 +7051,15 @@ internal object WhatsAppEnhancedHooks {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val sw = Switch(activity).apply {
+                val trackOn = Color.argb(115, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                val trackOff = Color.argb(65, Color.red(textSecondary), Color.green(textSecondary), Color.blue(textSecondary))
                 isChecked = set.contains(key)
+                thumbTintList = android.content.res.ColorStateList.valueOf(if (isChecked) accentColor else textSecondary)
+                trackTintList = android.content.res.ColorStateList.valueOf(if (isChecked) trackOn else trackOff)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) set.add(key) else set.remove(key)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(if (checked) accentColor else textSecondary)
+                    trackTintList = android.content.res.ColorStateList.valueOf(if (checked) trackOn else trackOff)
                     saveCustomPrivacy(activity)
                     onChanged?.invoke()
                 }

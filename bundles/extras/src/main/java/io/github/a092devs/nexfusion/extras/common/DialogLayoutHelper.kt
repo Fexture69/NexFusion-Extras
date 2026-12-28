@@ -295,4 +295,34 @@ internal object DialogLayoutHelper {
             super.onMeasure(widthMeasureSpec, cappedSpec)
         }
     }
+
+    /**
+     * Builds a dynamically themed pill Back button using the host's button text size,
+     * system homeAsUpIndicator arrow drawable, and active dialog palette.
+     */
+    fun createBackPillButton(
+        context: Context,
+        palette: ThemePalette,
+        label: String = "Back",
+        onClick: () -> Unit,
+    ): TextView {
+        val textSp = resolveThemeTextSizeSp(context, android.R.attr.textAppearanceButton, 14f)
+        val padH = dp(context, 14f)
+        val padV = dp(context, 8f)
+        val btn = TextView(context).apply {
+            text = label
+            textSize = textSp
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(palette.textPrimary)
+            gravity = Gravity.CENTER
+            setPadding(padH, padV, padH, padV)
+            background = GradientDrawable().apply {
+                setColor(palette.cardColor)
+                cornerRadius = dp(context, 999f).toFloat()
+                setStroke(dp(context, 1f).coerceAtLeast(1), palette.dividerColor)
+            }
+            setOnClickListener { onClick() }
+        }
+        return btn
+    }
 }
