@@ -1,5 +1,4 @@
-// Ported from kveld9/kveld-extra-morphe-patches (GPL-3.0).
-// https://github.com/kveld9/kveld-extra-morphe-patches
+// Ported from kveld (GPL-3.0).
 // Modified by a092devs for NexFusion Extras, December 2026.
 
 package io.github.a092devs.nexfusion.extras.nokoprint

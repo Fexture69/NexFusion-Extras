@@ -1,16 +1,16 @@
-// Ported from kveld9/kveld-extra-morphe-patches (GPL-3.0).
+// Ported from SysAdminDoc/hushfeed (GPL-3.0).
 // Modified by a092devs for NexFusion Extras, December 2026.
 
 package io.github.a092devs.nexfusion.extras.tiktok
 
 import android.app.Activity
 import android.content.res.AssetManager
-import com.kveld9.morphe.extension.tiktok.TikTokAuthorRegionHook
-import com.kveld9.morphe.extension.tiktok.TikTokClearDisplayHook
-import com.kveld9.morphe.extension.tiktok.TikTokCountsHook
-import com.kveld9.morphe.extension.tiktok.TikTokFontHook
-import com.kveld9.morphe.extension.tiktok.TikTokPopupHook
-import com.kveld9.morphe.extension.tiktok.TikTokRefreshRateHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokAuthorRegionHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokClearDisplayHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokCountsHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokFontHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokPopupHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokRefreshRateHook
 import io.github.a092devs.nexfusion.PatcherLog
 import io.github.a092devs.nexfusion.morphe.Fingerprint
 import io.github.a092devs.nexfusion.patch

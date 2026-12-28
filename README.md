@@ -130,11 +130,13 @@ NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches p
 | **Instagram** | [SysAdminDoc/HushGram](https://github.com/SysAdminDoc/HushGram) • [crimera/piko](https://github.com/crimera/piko) • [somilkhan/Eclipse-2](https://github.com/somilkhan/Eclipse-2) |
 | **JioHotstar** | [vippium/brokenn-patches](https://github.com/vippium/brokenn-patches) |
 | **LinkedIn** | [heyymichii/michii-patches](https://github.com/heyymichii/michii-patches) |
+| **NokoPrint** | kveld |
 | **Pinterest** | [browzomje/browzomje-patches](https://github.com/browzomje/browzomje-patches) |
 | **Proton VPN** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) |
 | **ReadEra** | [hxreborn/morphe-patches](https://github.com/hxreborn/morphe-patches) |
 | **SofaScore** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
 | **TDM** | [WaggBR/Wagg13Patch_Morphe](https://github.com/WaggBR/Wagg13Patch_Morphe) |
+| **TikTok & TikTok Lite** | [SysAdminDoc/hushfeed](https://github.com/SysAdminDoc/hushfeed) |
 | **Truecaller** | [heval99/Heval-Morphe-Patches](https://github.com/heval99/Heval-Morphe-Patches) |
 | **WhatsApp** | [Dev4Mod/WaEnhancer](https://github.com/Dev4Mod/WaEnhancer) • [WaEnhancerX/WaEnhancer](https://github.com/WaEnhancerX/WaEnhancer) |
 | **WPS Office** | [HaiGH-Space/morphe-patches](https://github.com/HaiGH-Space/morphe-patches) |

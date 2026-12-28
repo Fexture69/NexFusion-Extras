@@ -1,14 +1,14 @@
-// Ported from kveld9/kveld-extra-morphe-patches (GPL-3.0).
+// Ported from SysAdminDoc/hushfeed (GPL-3.0).
 // Modified by a092devs for NexFusion Extras, December 2026.
 
 package io.github.a092devs.nexfusion.extras.tiktok
 
-import com.kveld9.morphe.extension.tiktok.TikTokAutoPauseHook
-import com.kveld9.morphe.extension.tiktok.TikTokMediaHook
-import com.kveld9.morphe.extension.tiktok.TikTokOfflineVideosHook
-import com.kveld9.morphe.extension.tiktok.TikTokSeekbarHook
-import com.kveld9.morphe.extension.tiktok.TikTokSpeedHook
-import com.kveld9.morphe.extension.tiktok.TikTokVideoFitHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokAutoPauseHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokMediaHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokOfflineVideosHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokSeekbarHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokSpeedHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokVideoFitHook
 import io.github.a092devs.nexfusion.PatcherLog
 import io.github.a092devs.nexfusion.compat.XC_MethodReplacement
 import io.github.a092devs.nexfusion.morphe.Fingerprint

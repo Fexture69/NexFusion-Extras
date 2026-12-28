@@ -103,7 +103,6 @@ internal object WhatsAppFeatureFlags {
     @Volatile var dotOnline = false
     @Volatile var audioSpeedControl = false
     @Volatile var customTimeSeconds = false
-    @Volatile var customTimeAmPm = false
     @Volatile var downloadCoverPhoto = false
     @Volatile var downloadVideoNote = false
     @Volatile var doubleTapReaction = false
@@ -393,7 +392,7 @@ private object WhatsAppMenuDownloadHelper {
     )
     private val lastActivePage = AtomicReference<java.lang.ref.WeakReference<Any?>?>(null)
     private val trackerInstalled = AtomicBoolean(false)
-    @Volatile private var statusFMessageClass: Class<*>? = null
+    @Volatile var statusFMessageClass: Class<*>? = null
     @Volatile private var statusCurrentIndexField: java.lang.reflect.Field? = null
 
     private data class TargetSpec(
@@ -553,7 +552,19 @@ private object WhatsAppMenuDownloadHelper {
         return bestPage ?: last
     }
 
+    private val activeStatusByActivity = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Activity, Any>())
+
+    fun setActiveStatusMessage(activity: Activity, msg: Any) {
+        activeStatusByActivity[activity] = msg
+    }
+
+    fun getActiveStatusMessage(activity: Activity): Any? = activeStatusByActivity[activity]
+
     private fun findExactStatusFile(activity: Activity, pageObj: Any?): File? {
+        // 0. Check the active FMessage captured from StatusPlaybackContactFragment bind/subtitle updates
+        activeStatusByActivity[activity]?.let { activeMsg ->
+            WhatsAppMediaHelper.findMediaFileInObject(activeMsg, 3)?.let { return it }
+        }
         // 1. Check the active StatusPlaybackPage at shallow depth (never traverse into Fragment/List)
         if (pageObj != null) {
             val fMsg = findDirectFMessage(pageObj)
@@ -605,6 +616,32 @@ private object WhatsAppMenuDownloadHelper {
                                 break
                             }
                         }
+                    }
+                }
+                if (idx < 0) {
+                    val fView = runCatching { XposedHelpers.callMethod(frag, "getView") as? View }.getOrNull()
+                    if (fView != null) {
+                        fun findProgressIdx(v: View): Int {
+                            val cn = v.javaClass.name
+                            if (cn.contains("StatusPlaybackProgress", ignoreCase = true) ||
+                                cn.contains("SegmentedProgress", ignoreCase = true)
+                            ) {
+                                for (f in v.javaClass.declaredFields) {
+                                    if (f.type == Int::class.javaPrimitiveType) {
+                                        val valInt = runCatching { f.isAccessible = true; f.getInt(v) }.getOrDefault(-1)
+                                        if (valInt in 1 until listObj.size) return valInt
+                                    }
+                                }
+                            }
+                            if (v is ViewGroup) {
+                                for (i in 0 until v.childCount) {
+                                    val r = findProgressIdx(v.getChildAt(i))
+                                    if (r >= 0) return r
+                                }
+                            }
+                            return -1
+                        }
+                        idx = findProgressIdx(fView)
                     }
                 }
                 if (idx < 0) idx = 0
@@ -1000,6 +1037,7 @@ internal object WhatsAppConversationActions {
                         val pos = p.args.getOrNull(1) as? Int ?: -1
                         val listAdapter = p.thisObject as? android.widget.ListAdapter
                         val item = (if (listAdapter != null && pos >= 0) runCatching { listAdapter.getItem(pos) }.getOrNull() else null)
+                            ?: runCatching { XposedHelpers.callMethod(row, "getFMessage") }.getOrNull()
                             ?: findFMessageInArgs(arrayOf(row, vh), fmessageClass)
                             ?: return
                         handleEditRow(row, item)
@@ -1299,7 +1337,11 @@ internal object WhatsAppConversationActions {
 
         val rawKey = extractMsgKey(item)
         val keyId = if (editLabel != null && rawKey.isNotBlank()) resolveOriginalMsgKey(item, rawKey) else rawKey
-        val msgText = extractMsgText(item)
+        val msgTvId = hostId(ctx, "message_text")
+        val captionTvId = hostId(ctx, "caption")
+        val renderedMsgText = (if (msgTvId > 0) row.findViewById<TextView>(msgTvId)?.text?.toString()?.takeIf { it.isNotBlank() } else null)
+            ?: (if (captionTvId > 0) row.findViewById<TextView>(captionTvId)?.text?.toString()?.takeIf { it.isNotBlank() } else null)
+        val msgText = renderedMsgText ?: extractMsgText(item)
 
         if (keyId.isNotBlank() && !msgText.isNullOrBlank() && !msgText.startsWith("/") && markSnapshotted(keyId, msgText)) {
             val st = editStore
@@ -1563,8 +1605,26 @@ internal object WhatsAppConversationActions {
                     }
                 }
             }
+            for (preferred in arrayOf("getMessageText", "getText", "getCaption", "getBody")) {
+                val m = runCatching { cur.getDeclaredMethod(preferred) }.getOrNull()
+                if (m != null && m.parameterCount == 0 && m.returnType == String::class.java) {
+                    val s = runCatching { m.apply { isAccessible = true }.invoke(msg) as? String }.getOrNull()
+                    if (!s.isNullOrBlank() && !s.contains("@") && s.length < 5000) {
+                        textGetterCache[cls] = m
+                        return s
+                    }
+                }
+            }
             for (m in cur.declaredMethods) {
-                if (m.parameterCount == 0 && m.returnType == String::class.java && m.name != "toString" && m.name != "name") {
+                val mn = m.name.lowercase(java.util.Locale.ROOT)
+                if (mn == "tostring" || mn == "name" ||
+                    mn.contains("quoted") || mn.contains("jid") || mn.contains("author") ||
+                    mn.contains("participant") || mn.contains("key") || mn.contains("url") ||
+                    mn.contains("mime") || mn.contains("hash") || mn.contains("media")
+                ) {
+                    continue
+                }
+                if (m.parameterCount == 0 && m.returnType == String::class.java) {
                     val s = runCatching { m.apply { isAccessible = true }.invoke(msg) as? String }.getOrNull()
                     if (!s.isNullOrBlank() && !s.contains("@") && s.length < 5000) {
                         textGetterCache[cls] = m
@@ -1616,7 +1676,6 @@ private object WhatsAppBootstrap {
         WhatsAppFeatureFlags.dotOnline = WhatsAppPrefs.getBool(appContext, "dot_online", WhatsAppFeatureFlags.dotOnline)
         WhatsAppFeatureFlags.audioSpeedControl = WhatsAppPrefs.getBool(appContext, "audio_speed_control", WhatsAppFeatureFlags.audioSpeedControl)
         WhatsAppFeatureFlags.customTimeSeconds = WhatsAppPrefs.getBool(appContext, "custom_time_seconds", WhatsAppFeatureFlags.customTimeSeconds)
-        WhatsAppFeatureFlags.customTimeAmPm = WhatsAppPrefs.getBool(appContext, "custom_time_ampm", WhatsAppFeatureFlags.customTimeAmPm)
         WhatsAppFeatureFlags.downloadCoverPhoto = WhatsAppPrefs.getBool(appContext, "download_cover_photo", WhatsAppFeatureFlags.downloadCoverPhoto)
         WhatsAppFeatureFlags.downloadVideoNote = WhatsAppPrefs.getBool(appContext, "download_video_note", WhatsAppFeatureFlags.downloadVideoNote)
         WhatsAppFeatureFlags.doubleTapReaction = WhatsAppPrefs.getBool(appContext, "double_tap_reaction", WhatsAppFeatureFlags.doubleTapReaction)
@@ -2080,11 +2139,12 @@ private object WhatsAppBootstrap {
 
             fun checkRevokedStatusUi(act: Activity, decor: View, forceRevoked: Boolean? = null, postedAtMs: Long = -1L) {
                 val activePage = WhatsAppMenuDownloadHelper.findVisibleStatusPage(act)
-                val candidates = listOfNotNull(activePage, act)
+                val activeMsg = WhatsAppMenuDownloadHelper.getActiveStatusMessage(act)
+                val candidates = listOfNotNull(activeMsg, activePage, act)
                 var isRev = forceRevoked == true
                 if (!isRev) {
                     for (c in candidates) {
-                        val msg = WhatsAppConversationActions.findFMessageInArgs(arrayOf(c), fmCls)
+                        val msg = if (c === activeMsg) c else WhatsAppConversationActions.findFMessageInArgs(arrayOf(c), fmCls)
                         if (msg != null) {
                             val k = WhatsAppConversationActions.extractMsgKey(msg)
                             val tk = extractRevokedTargetKey(msg)
@@ -2116,6 +2176,7 @@ private object WhatsAppBootstrap {
                         badge.setCompoundDrawablesRelative(null, null, null, null)
                     }
                     badge.visibility = if (isRev) View.VISIBLE else View.GONE
+                    if (isRev) badge.bringToFront()
                 }
 
                 if (!isRev && !WhatsAppFeatureFlags.statusExpirationTime) return
@@ -5447,68 +5508,64 @@ internal object WhatsAppToastsAndStatusHooks {
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
         java.util.concurrent.Executors.newSingleThreadExecutor().execute {
             runCatching {
-                org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    val targets = (
+                val methods = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    (
                         bridge.findMethod {
-                            matcher {
-                                usingStrings("MessageHandler/handleConnectionThreadReady connectionready")
-                            }
+                            matcher { usingStrings("MessageHandler/handleConnectionThreadReady connectionready") }
                         } + bridge.findMethod {
-                            matcher {
-                                usingStrings("app/xmpp/recv/handle_available")
-                            }
+                            matcher { usingStrings("app/xmpp/recv/handle_available") }
                         }
                         ).distinctBy { "${it.className}#${it.methodName}#${it.paramTypeNames}" }
+                        .mapNotNull { runCatching { it.getMethodInstance(classLoader) }.getOrNull() }
+                }
 
-                    if (targets.isEmpty()) {
-                        android.util.Log.w("NexFusion", "WhatsApp ToastOnline: no matching methods found")
-                        return@execute
-                    }
+                if (methods.isEmpty()) {
+                    android.util.Log.w("NexFusion", "WhatsApp ToastOnline: no matching methods found")
+                    return@execute
+                }
 
-                    for (target in targets) {
-                        val method = runCatching { target.getMethodInstance(classLoader) }.getOrNull() ?: continue
-                        android.util.Log.i("NexFusion", "WhatsApp ToastOnline hooked -> ${method.declaringClass.name}#${method.name}")
-                        XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                if (!WhatsAppFeatureFlags.toastOnline) return
-                                var jid: String? = null
-                                val first = param.args.firstOrNull()
-                                if (first is Message) {
-                                    if (first.arg1 != 5) return
-                                    val bundle = first.obj as? BaseBundle ?: return
-                                    jid = bundle.getString("jid")
-                                } else {
-                                    for (arg in param.args) {
-                                        if (arg == null) continue
-                                        if (arg is String && arg.contains("@")) {
-                                            jid = arg
-                                            break
-                                        }
-                                        if (arg.javaClass.name.contains("Jid", ignoreCase = true)) {
-                                            jid = extractRawJid(arg)
-                                            if (!jid.isNullOrBlank()) break
-                                        }
+                for (method in methods) {
+                    android.util.Log.i("NexFusion", "WhatsApp ToastOnline hooked -> ${method.declaringClass.name}#${method.name}")
+                    XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            if (!WhatsAppFeatureFlags.toastOnline) return
+                            var jid: String? = null
+                            val first = param.args.firstOrNull()
+                            if (first is Message) {
+                                if (first.arg1 != 5) return
+                                val bundle = first.obj as? BaseBundle ?: return
+                                jid = bundle.getString("jid")
+                            } else {
+                                for (arg in param.args) {
+                                    if (arg == null) continue
+                                    if (arg is String && arg.contains("@")) {
+                                        jid = arg
+                                        break
+                                    }
+                                    if (arg.javaClass.name.contains("Jid", ignoreCase = true)) {
+                                        jid = extractRawJid(arg)
+                                        if (!jid.isNullOrBlank()) break
                                     }
                                 }
-                                val rawJid = jid?.trim().orEmpty()
-                                if (rawJid.isBlank() ||
-                                    rawJid.endsWith("@g.us") ||
-                                    rawJid.contains("broadcast") ||
-                                    (!rawJid.endsWith("@s.whatsapp.net") && !rawJid.endsWith("@lid"))
-                                ) {
-                                    return
-                                }
-
-                                val savedName = resolveSavedContactName(appContext, rawJid) ?: return
-                                val now = System.currentTimeMillis()
-                                val prev = lastOnlineToastAt[rawJid]
-                                if (prev != null && now - prev < 8_000L) return
-                                lastOnlineToastAt[rawJid] = now
-
-                                showWhatsAppToast(appContext, "$savedName is online", Toast.LENGTH_SHORT)
                             }
-                        })
-                    }
+                            val rawJid = jid?.trim().orEmpty()
+                            if (rawJid.isBlank() ||
+                                rawJid.endsWith("@g.us") ||
+                                rawJid.contains("broadcast") ||
+                                (!rawJid.endsWith("@s.whatsapp.net") && !rawJid.endsWith("@lid"))
+                            ) {
+                                return
+                            }
+
+                            val savedName = resolveSavedContactName(appContext, rawJid) ?: return
+                            val now = System.currentTimeMillis()
+                            val prev = lastOnlineToastAt[rawJid]
+                            if (prev != null && now - prev < 8_000L) return
+                            lastOnlineToastAt[rawJid] = now
+
+                            showWhatsAppToast(appContext, "$savedName is online", Toast.LENGTH_SHORT)
+                        }
+                    })
                 }
             }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastOnline hook skipped", it) }
         }
@@ -5519,44 +5576,66 @@ internal object WhatsAppToastsAndStatusHooks {
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
         java.util.concurrent.Executors.newSingleThreadExecutor().execute {
             runCatching {
-                org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    val target = bridge.findMethod {
-                        matcher {
-                            usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus")
-                        }
-                    }.firstOrNull()
-                    if (target == null) {
-                        android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus: no matching method found")
-                        return@execute
-                    }
-
-                    val method = target.getMethodInstance(classLoader)
-                    android.util.Log.i("NexFusion", "WhatsApp ToastViewedStatus hooked -> ${method.declaringClass.name}#${method.name}")
-                    XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (!WhatsAppFeatureFlags.toastViewedStatus) return
-                            val receiptType = param.args.filterIsInstance<Int>().firstOrNull() ?: return
-                            if (receiptType != 13) return
-
-                            val isFromMe = checkIsFromMeInArgsOrThis(param.args, param.thisObject)
-                            if (isFromMe == false) return
-
-                            val jidObj = param.args.firstOrNull {
-                                it != null && it.javaClass.name.contains("Jid", ignoreCase = true)
-                            } ?: param.args.firstOrNull() ?: return
-                            val rawJid = extractRawJid(jidObj) ?: return
-                            if (rawJid.isBlank() || rawJid.contains("broadcast") || rawJid.endsWith("@g.us")) return
-
-                            val now = System.currentTimeMillis()
-                            val prev = lastStatusSeenToastAt[rawJid]
-                            if (prev != null && now - prev < 2_500L) return
-                            lastStatusSeenToastAt[rawJid] = now
-
-                            val name = resolveSavedContactName(appContext, rawJid) ?: return
-                            showWhatsAppToast(appContext, "$name viewed your status", Toast.LENGTH_LONG)
-                        }
-                    })
+                val method = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    bridge.findMethod {
+                        matcher { usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus") }
+                    }.firstOrNull()?.getMethodInstance(classLoader)
                 }
+                if (method == null) {
+                    android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus: no matching method found")
+                    return@execute
+                }
+
+                android.util.Log.i("NexFusion", "WhatsApp ToastViewedStatus hooked -> ${method.declaringClass.name}#${method.name}")
+                XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        if (!WhatsAppFeatureFlags.toastViewedStatus) return
+                        var hasReadType = false
+                        var viewerJid: String? = null
+                        for (arg in param.args) {
+                            if (arg == null) continue
+                            if (arg is Number && arg.toInt() == 13) {
+                                hasReadType = true
+                            } else if (viewerJid == null && arg.javaClass.name.contains("Jid", ignoreCase = true)) {
+                                val raw = extractRawJid(arg)
+                                if (!raw.isNullOrBlank() && !raw.contains("broadcast") && !raw.endsWith("@g.us")) {
+                                    viewerJid = raw
+                                }
+                            } else if (!arg.javaClass.isPrimitive && !arg.javaClass.name.startsWith("java.")) {
+                                var cls: Class<*>? = arg.javaClass
+                                while (cls != null && cls != Any::class.java) {
+                                    for (f in cls.declaredFields) {
+                                        if (Modifier.isStatic(f.modifiers)) continue
+                                        if (f.type == Int::class.javaPrimitiveType || f.type == Integer::class.java) {
+                                            val v = runCatching { f.isAccessible = true; (f.get(arg) as? Number)?.toInt() }.getOrNull()
+                                            if (v == 13) hasReadType = true
+                                        } else if (viewerJid == null && f.type.name.contains("Jid", ignoreCase = true)) {
+                                            val j = runCatching { f.isAccessible = true; f.get(arg) }.getOrNull() ?: continue
+                                            val raw = extractRawJid(j) ?: continue
+                                            if (!raw.contains("broadcast") && !raw.endsWith("@g.us")) {
+                                                viewerJid = raw
+                                            }
+                                        }
+                                    }
+                                    cls = cls.superclass
+                                }
+                            }
+                        }
+                        if (!hasReadType || viewerJid.isNullOrBlank()) return
+
+                        val isFromMe = checkIsFromMeInArgsOrThis(param.args, param.thisObject)
+                        if (isFromMe == false) return
+
+                        val now = System.currentTimeMillis()
+                        val prev = lastStatusSeenToastAt[viewerJid]
+                        if (prev != null && now - prev < 2_500L) return
+                        lastStatusSeenToastAt[viewerJid] = now
+
+                        val name = resolveSavedContactName(appContext, viewerJid)
+                            ?: (if (viewerJid.endsWith("@s.whatsapp.net")) "+${viewerJid.substringBefore("@").substringBefore(":")}" else return)
+                        showWhatsAppToast(appContext, "$name viewed your status", Toast.LENGTH_LONG)
+                    }
+                })
             }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus hook skipped", it) }
         }
     }
@@ -5566,106 +5645,185 @@ internal object WhatsAppToastsAndStatusHooks {
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
         java.util.concurrent.Executors.newSingleThreadExecutor().execute {
             runCatching {
-                org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    val targets = (
+                val methods = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    (
                         bridge.findMethod {
+                            matcher {
+                                usingStrings("upsertUserReceiptForMessage/INSERT_RECEIPT_USER")
+                                paramCount(1)
+                            }
+                        } + bridge.findMethod {
                             matcher {
                                 usingStrings("INSERT_RECEIPT_USER")
                                 paramCount(1)
                             }
                         } + bridge.findMethod {
                             matcher {
-                                usingStrings("ReceiptStore/insertOrUpdateSeenReceipt")
+                                usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus")
                             }
+                        } + bridge.findMethod {
+                            matcher { usingStrings("ReceiptStore/insertOrUpdateSeenReceipt") }
                         }
                         ).distinctBy { "${it.className}#${it.methodName}#${it.paramTypeNames}" }
+                        .mapNotNull { runCatching { it.getMethodInstance(classLoader) }.getOrNull() }
+                }
 
-                    if (targets.isEmpty()) {
-                        android.util.Log.w("NexFusion", "WhatsApp ToastViewedMessage: no matching methods found")
-                        return@execute
+                if (methods.isEmpty()) {
+                    PatcherLog.info { "WhatsApp ToastViewedMessage: no matching methods found" }
+                    return@execute
+                }
+
+                fun normalizeUserJid(raw: String): String {
+                    val atIdx = raw.indexOf('@')
+                    if (atIdx <= 0) return raw
+                    val local = raw.substring(0, atIdx).substringBefore(':')
+                    return "$local${raw.substring(atIdx)}"
+                }
+
+                fun extractReceiptInfo(root: Any?, depth: Int = 2): Triple<Boolean, Boolean, String?> {
+                    if (root == null) return Triple(false, false, null)
+                    if (root is Int) return Triple(root == 13, false, null)
+                    if (root is String) {
+                        if (root.contains("status@broadcast")) return Triple(false, true, null)
+                        if (root.contains("@") && !root.endsWith("@g.us") && !root.contains("broadcast")) {
+                            return Triple(false, false, normalizeUserJid(root))
+                        }
+                        return Triple(false, false, null)
                     }
-
-                    for (target in targets) {
-                        val method = runCatching { target.getMethodInstance(classLoader) }.getOrNull() ?: continue
-                        android.util.Log.i("NexFusion", "WhatsApp ToastViewedMessage hooked -> ${method.declaringClass.name}#${method.name}")
-                        XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                if (!WhatsAppFeatureFlags.toastViewedMessage) return
-                                val items = (param.args.firstOrNull() as? Collection<*>)
-                                    ?: listOf(param.args.firstOrNull())
-                                for (item in items) {
-                                    if (item == null) continue
-                                    var hasReadType = false
-                                    var userJid: String? = null
-                                    var cls: Class<*>? = item.javaClass
-                                    while (cls != null && cls != Any::class.java) {
-                                        for (f in cls.declaredFields) {
-                                            if (f.type == Int::class.javaPrimitiveType) {
-                                                val v = runCatching { f.isAccessible = true; f.getInt(item) }.getOrNull()
-                                                if (v == 13) hasReadType = true
-                                            } else if (userJid == null && f.type.name.contains("Jid", ignoreCase = true)) {
-                                                val jidObj = runCatching { f.isAccessible = true; f.get(item) }.getOrNull() ?: continue
-                                                val raw = extractRawJid(jidObj) ?: continue
-                                                if (!raw.endsWith("@g.us") && !raw.contains("broadcast")) {
-                                                    userJid = raw
-                                                }
-                                            }
-                                        }
-                                        cls = cls.superclass
+                    if (root.javaClass.name.contains("Jid", ignoreCase = true)) {
+                        val raw = extractRawJid(root)
+                        if (!raw.isNullOrBlank()) {
+                            if (raw.contains("status@broadcast")) return Triple(false, true, null)
+                            if (!raw.endsWith("@g.us") && !raw.contains("broadcast")) {
+                                return Triple(false, false, normalizeUserJid(raw))
+                            }
+                        }
+                        return Triple(false, false, null)
+                    }
+                    var hasRead = false
+                    var isStatus = false
+                    var userJid: String? = null
+                    var fallbackJid: String? = null
+                    var cls: Class<*>? = root.javaClass
+                    while (cls != null && cls != Any::class.java) {
+                        for (f in cls.declaredFields) {
+                            if (Modifier.isStatic(f.modifiers)) continue
+                            if (f.type == Int::class.javaPrimitiveType || f.type == Integer::class.java) {
+                                val v = runCatching { f.isAccessible = true; (f.get(root) as? Number)?.toInt() }.getOrNull()
+                                if (v == 13) hasRead = true
+                            } else if (f.type.name.contains("Jid", ignoreCase = true)) {
+                                val jidObj = runCatching { f.isAccessible = true; f.get(root) }.getOrNull() ?: continue
+                                val raw = extractRawJid(jidObj) ?: continue
+                                if (raw.contains("status@broadcast")) {
+                                    isStatus = true
+                                } else if (!raw.endsWith("@g.us") && !raw.contains("broadcast")) {
+                                    val norm = normalizeUserJid(raw)
+                                    if (f.type.name.endsWith("UserJid")) {
+                                        if (userJid == null) userJid = norm
+                                    } else if (fallbackJid == null) {
+                                        fallbackJid = norm
                                     }
-                                    if (!hasReadType || userJid.isNullOrBlank()) continue
+                                }
+                            } else if (depth > 0 && !f.type.isPrimitive && !f.type.name.startsWith("java.") && !f.type.name.startsWith("android.")) {
+                                val nested = runCatching { f.isAccessible = true; f.get(root) }.getOrNull() ?: continue
+                                val (nh, ns, nj) = extractReceiptInfo(nested, depth - 1)
+                                if (nh) hasRead = true
+                                if (ns) isStatus = true
+                                if (userJid == null && nj != null) userJid = nj
+                            }
+                        }
+                        cls = cls.superclass
+                    }
+                    return Triple(hasRead, isStatus, userJid ?: fallbackJid)
+                }
 
-                                    val savedName = resolveSavedContactName(appContext, userJid) ?: continue
-                                    val now = System.currentTimeMillis()
+                for (method in methods) {
+                    PatcherLog.info { "WhatsApp ToastViewedMessage hooked -> ${method.declaringClass.name}#${method.name}" }
+                    XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            if (param.hasThrowable()) return
+                            if (!WhatsAppFeatureFlags.toastViewedMessage && !WhatsAppFeatureFlags.toastViewedStatus) return
+                            val first = param.args.firstOrNull()
+                            val candidates: List<Any?> = when {
+                                first is Collection<*> -> first.toList()
+                                param.args.size > 1 -> listOf(param.args)
+                                else -> listOf(first)
+                            }
+                            for (entry in candidates) {
+                                if (entry == null) continue
+                                var hasReadType = false
+                                var isStatusReceipt = false
+                                var userJid: String? = null
+                                val subItems = if (entry is Array<*>) entry.toList() else listOf(entry)
+                                for (sub in subItems) {
+                                    if (sub == null) continue
+                                    val (hr, isSt, uj) = extractReceiptInfo(sub, 2)
+                                    if (hr) hasReadType = true
+                                    if (isSt) isStatusReceipt = true
+                                    if (userJid == null && uj != null) userJid = uj
+                                }
+                                if (!hasReadType || userJid.isNullOrBlank()) continue
+
+                                val savedName = resolveSavedContactName(appContext, userJid) ?: continue
+                                val now = System.currentTimeMillis()
+                                if (isStatusReceipt) {
+                                    if (!WhatsAppFeatureFlags.toastViewedStatus) continue
+                                    val prev = lastStatusSeenToastAt[userJid]
+                                    if (prev != null && now - prev < 2_500L) continue
+                                    lastStatusSeenToastAt[userJid] = now
+                                    showWhatsAppToast(appContext, "$savedName viewed your status", Toast.LENGTH_LONG)
+                                } else {
+                                    if (!WhatsAppFeatureFlags.toastViewedMessage) continue
                                     val prev = lastMsgSeenToastAt[userJid]
                                     if (prev != null && now - prev < 3_000L) continue
                                     lastMsgSeenToastAt[userJid] = now
-
                                     showWhatsAppToast(appContext, "$savedName read your message", Toast.LENGTH_SHORT)
                                 }
                             }
-                        })
-                    }
+                        }
+                    })
                 }
-            }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastViewedMessage hook skipped", it) }
+            }.onFailure { PatcherLog.error(it) { "WhatsApp ToastViewedMessage hook skipped" } }
         }
     }
 
     fun ensureVoiceNoteQualityHooked(appContext: Context, classLoader: ClassLoader) {
         if (!voiceNoteQualityHooked.compareAndSet(false, true)) return
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        runCatching {
-            val configCls = XposedHelpers.findClassIfExists(
-                "com.whatsapp.audioRecording.OpusRecorderConfig",
-                classLoader,
-            ) ?: org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                bridge.findClass {
-                    matcher { className("OpusRecorderConfig", org.luckypray.dexkit.query.enums.StringMatchType.EndsWith) }
-                }.firstOrNull()?.getInstance(classLoader)
-            } ?: return
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            runCatching {
+                val configCls = XposedHelpers.findClassIfExists(
+                    "com.whatsapp.audioRecording.OpusRecorderConfig",
+                    classLoader,
+                ) ?: org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    bridge.findClass {
+                        matcher { className("OpusRecorderConfig", org.luckypray.dexkit.query.enums.StringMatchType.EndsWith) }
+                    }.firstOrNull()?.getInstance(classLoader)
+                } ?: return@execute
 
-            val overrides = mapOf(
-                "sampleRate" to 48000,
-                "opusTargetBitrateBps" to 128000,
-                "opusNonSpeechBitrateBps" to 64000,
-                "opusComplexity" to 10,
-                "enableOpusDtx" to false,
-            )
-            configCls.declaredConstructors.forEach { ctor ->
-                XposedBridge.hookMethod(ctor, object : XC_MethodHook() {
-                    override fun afterHookedMethod(param: MethodHookParam) {
-                        if (!WhatsAppFeatureFlags.voiceNoteHighQuality) return
-                        val instance = param.thisObject ?: return
-                        overrides.forEach { (name, value) ->
-                            runCatching {
-                                val f = configCls.getDeclaredField(name).apply { isAccessible = true }
-                                f.set(instance, value)
+                val overrides = mapOf(
+                    "sampleRate" to 48000,
+                    "opusTargetBitrateBps" to 128000,
+                    "opusNonSpeechBitrateBps" to 64000,
+                    "opusComplexity" to 10,
+                    "enableOpusDtx" to false,
+                )
+                configCls.declaredConstructors.forEach { ctor ->
+                    XposedBridge.hookMethod(ctor, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            if (!WhatsAppFeatureFlags.voiceNoteHighQuality) return
+                            val instance = param.thisObject ?: return
+                            overrides.forEach { (name, value) ->
+                                runCatching {
+                                    val f = configCls.getDeclaredField(name).apply { isAccessible = true }
+                                    f.set(instance, value)
+                                }
                             }
                         }
-                    }
-                })
-            }
-        }.onFailure { PatcherLog.info(it) { "WhatsApp: VoiceNoteQuality hook skipped" } }
+                    })
+                }
+            }.onFailure { PatcherLog.info(it) { "WhatsApp: VoiceNoteQuality hook skipped" } }
+        }
     }
 
     fun ensureStatusPlaybackBindHooked(
@@ -5677,45 +5835,55 @@ internal object WhatsAppToastsAndStatusHooks {
     ) {
         if (!statusPlaybackBindHooked.compareAndSet(false, true)) return
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        runCatching {
-            val fragmentCls = XposedHelpers.findClassIfExists(
-                "com.whatsapp.status.playback.fragment.StatusPlaybackContactFragment",
-                classLoader,
-            ) ?: return
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            runCatching {
+                val fragmentCls = XposedHelpers.findClassIfExists(
+                    "com.whatsapp.status.playback.fragment.StatusPlaybackContactFragment",
+                    classLoader,
+                ) ?: return@execute
 
-            org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                val refreshMethod = bridge.findMethod {
-                    matcher {
-                        usingStrings("playbackFragment/refreshCurrentPageSubTitle message is empty")
+                val targetMethods = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    val refreshMethod = bridge.findMethod {
+                        matcher { usingStrings("playbackFragment/refreshCurrentPageSubTitle message is empty") }
+                    }.firstOrNull() ?: return@use emptyList()
+                    val list = mutableListOf(refreshMethod.getMethodInstance(classLoader))
+                    for (inv in refreshMethod.invokes) {
+                        val m = runCatching { inv.getMethodInstance(classLoader) }.getOrNull() ?: continue
+                        if (Modifier.isStatic(m.modifiers) &&
+                            m.parameterCount > 1 &&
+                            m.declaringClass == fragmentCls &&
+                            m.parameterTypes.contains(fragmentCls)
+                        ) {
+                            list += m
+                        }
                     }
-                }.firstOrNull() ?: return
-
-                val targetMethods = mutableListOf(refreshMethod.getMethodInstance(classLoader))
-                for (inv in refreshMethod.invokes) {
-                    val m = runCatching { inv.getMethodInstance(classLoader) }.getOrNull() ?: continue
-                    if (Modifier.isStatic(m.modifiers) &&
-                        m.parameterCount > 1 &&
-                        m.declaringClass == fragmentCls &&
-                        m.parameterTypes.contains(fragmentCls)
-                    ) {
-                        targetMethods += m
-                    }
+                    list
                 }
 
                 for (m in targetMethods) {
                     XposedBridge.hookMethod(m, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            if (!WhatsAppFeatureFlags.antiRevokeStatus &&
-                                !WhatsAppFeatureFlags.statusExpirationTime
-                            ) {
-                                return
-                            }
                             val fragmentObj = param.thisObject
                                 ?: param.args.firstOrNull { fragmentCls.isInstance(it) }
                                 ?: return
                             val activity = runCatching {
                                 XposedHelpers.callMethod(fragmentObj, "getActivity") as? Activity
                             }.getOrNull() ?: return
+                            val activeMsg = WhatsAppConversationActions.findFMessageInArgs(
+                                param.args,
+                                WhatsAppMenuDownloadHelper.statusFMessageClass,
+                            ) ?: WhatsAppConversationActions.findFMessageInArgs(
+                                arrayOf(fragmentObj),
+                                WhatsAppMenuDownloadHelper.statusFMessageClass,
+                            )
+                            if (activeMsg != null) {
+                                WhatsAppMenuDownloadHelper.setActiveStatusMessage(activity, activeMsg)
+                            }
+                            if (!WhatsAppFeatureFlags.antiRevokeStatus &&
+                                !WhatsAppFeatureFlags.statusExpirationTime
+                            ) {
+                                return
+                            }
                             val decor = activity.window?.decorView ?: return
                             val isRev = if (WhatsAppFeatureFlags.antiRevokeStatus) {
                                 resolveRevoked(param.args, fragmentObj)
@@ -5731,8 +5899,8 @@ internal object WhatsAppToastsAndStatusHooks {
                         }
                     })
                 }
-            }
-        }.onFailure { PatcherLog.info(it) { "WhatsApp: StatusPlayback bind hook skipped" } }
+            }.onFailure { PatcherLog.info(it) { "WhatsApp: StatusPlayback bind hook skipped" } }
+        }
     }
 
     fun applyStatusExpirationText(tv: TextView, postedAtMs: Long) {
@@ -5956,14 +6124,16 @@ internal object WhatsAppEnhancedHooks {
     fun ensureAudioSpeedHooked(appContext: Context, classLoader: ClassLoader) {
         if (!audioSpeedHooked.compareAndSet(false, true)) return
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        runCatching {
-            org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                val speedMethod = bridge.findMethod {
-                    matcher { usingStrings("FbHeroAudioPlayer/setPlaybackSpeed") }
-                }.firstOrNull()?.let { m ->
-                    (sequenceOf(m) + m.invokes.asSequence())
-                        .firstOrNull { it.isMethod && it.paramTypeNames.lastOrNull() == "float" }
-                        ?.getMethodInstance(classLoader)
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            runCatching {
+                val speedMethod = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    bridge.findMethod {
+                        matcher { usingStrings("FbHeroAudioPlayer/setPlaybackSpeed") }
+                    }.firstOrNull()?.let { m ->
+                        (sequenceOf(m) + m.invokes.asSequence())
+                            .firstOrNull { it.isMethod && it.paramTypeNames.lastOrNull() == "float" }
+                            ?.getMethodInstance(classLoader)
+                    }
                 }
 
                 if (speedMethod != null) {
@@ -5977,14 +6147,16 @@ internal object WhatsAppEnhancedHooks {
                     })
                 }
 
-                val avatarViewMethod = bridge.findMethod {
-                    matcher {
-                        declaredClass("VoiceNoteProfileAvatarView", org.luckypray.dexkit.query.enums.StringMatchType.EndsWith)
-                        paramCount(4)
-                        returnType("void")
-                    }
-                }.lastOrNull { it.isMethod && it.paramTypeNames.firstOrNull() == "int" }
-                    ?.getMethodInstance(classLoader)
+                val avatarViewMethod = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    bridge.findMethod {
+                        matcher {
+                            declaredClass("VoiceNoteProfileAvatarView", org.luckypray.dexkit.query.enums.StringMatchType.EndsWith)
+                            paramCount(4)
+                            returnType("void")
+                        }
+                    }.lastOrNull { it.isMethod && it.paramTypeNames.firstOrNull() == "int" }
+                        ?.getMethodInstance(classLoader)
+                }
 
                 if (avatarViewMethod != null) {
                     XposedBridge.hookMethod(avatarViewMethod, object : XC_MethodHook() {
@@ -6028,50 +6200,50 @@ internal object WhatsAppEnhancedHooks {
                         }
                     })
                 }
-            }
-        }.onFailure { PatcherLog.info(it) { "WhatsApp: AudioSpeed hook skipped" } }
+            }.onFailure { PatcherLog.info(it) { "WhatsApp: AudioSpeed hook skipped" } }
+        }
     }
 
     fun ensureCustomTimeHooked(appContext: Context, classLoader: ClassLoader) {
         if (!customTimeHooked.compareAndSet(false, true)) return
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        runCatching {
-            org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                val timeMethod = bridge.findMethod {
-                    matcher {
-                        returnType("java.lang.String")
-                        paramCount(2)
-                        paramTypes(null, "java.util.Calendar")
-                        usingStrings("HH:mm")
-                    }
-                }.firstOrNull()?.getMethodInstance(classLoader) ?: return
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            runCatching {
+                val timeMethod = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    bridge.findMethod {
+                        matcher {
+                            returnType("java.lang.String")
+                            paramCount(2)
+                            paramTypes(null, "java.util.Calendar")
+                            usingStrings("HH:mm")
+                        }
+                    }.firstOrNull()?.getMethodInstance(classLoader)
+                } ?: return@execute
 
                 XposedBridge.hookMethod(timeMethod, object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
-                        if (!WhatsAppFeatureFlags.customTimeSeconds && !WhatsAppFeatureFlags.customTimeAmPm) return
+                        if (!WhatsAppFeatureFlags.customTimeSeconds) return
                         val cal = param.args.getOrNull(1) as? Calendar ?: return
-                        val pattern = when {
-                            WhatsAppFeatureFlags.customTimeAmPm && WhatsAppFeatureFlags.customTimeSeconds -> "hh:mm:ss a"
-                            WhatsAppFeatureFlags.customTimeAmPm -> "hh:mm a"
-                            WhatsAppFeatureFlags.customTimeSeconds -> "HH:mm:ss"
-                            else -> "HH:mm"
-                        }
+                        val is24Hour = android.text.format.DateFormat.is24HourFormat(appContext)
+                        val pattern = if (is24Hour) "HH:mm:ss" else "hh:mm:ss a"
                         val fmt = DateTimeFormatter.ofPattern(pattern, Locale.US).withZone(ZoneId.systemDefault())
                         param.result = fmt.format(Instant.ofEpochMilli(cal.timeInMillis))
                     }
                 })
-            }
-        }.onFailure { PatcherLog.info(it) { "WhatsApp: CustomTime hook skipped" } }
+            }.onFailure { PatcherLog.info(it) { "WhatsApp: CustomTime hook skipped" } }
+        }
     }
 
     fun ensureCoverPhotoDownloaderHooked(appContext: Context, classLoader: ClassLoader) {
         if (!coverPhotoHooked.compareAndSet(false, true)) return
         val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        runCatching {
-            org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                val coverCls = bridge.findClass {
-                    matcher { className("ViewCoverPhotoActivity", org.luckypray.dexkit.query.enums.StringMatchType.EndsWith) }
-                }.firstOrNull()?.getInstance(classLoader) ?: return
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            runCatching {
+                val coverCls = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
+                    bridge.findClass {
+                        matcher { className("ViewCoverPhotoActivity", org.luckypray.dexkit.query.enums.StringMatchType.EndsWith) }
+                    }.firstOrNull()?.getInstance(classLoader)
+                } ?: return@execute
 
                 XposedBridge.hookAllMethods(coverCls, "onCreateOptionsMenu", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
@@ -6088,8 +6260,8 @@ internal object WhatsAppEnhancedHooks {
                         }
                     }
                 })
-            }
-        }.onFailure { PatcherLog.info(it) { "WhatsApp: CoverPhoto hook skipped" } }
+            }.onFailure { PatcherLog.info(it) { "WhatsApp: CoverPhoto hook skipped" } }
+        }
     }
 
     fun ensureNewChatAndCustomPrivacyMenusHooked(appContext: Context) {

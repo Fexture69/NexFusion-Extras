@@ -604,7 +604,13 @@ private object CrunchyrollRuntime {
         val items: List<OptionItem>,
     )
 
+    @Volatile private var activeSettingsDialog: java.lang.ref.WeakReference<AlertDialog>? = null
+    @Volatile private var lastSettingsOpenMs: Long = 0L
+
     fun showCrunchyrollSettingsDialog(activity: Activity) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (activeSettingsDialog?.get()?.isShowing == true || now - lastSettingsOpenMs < 600L) return
+        lastSettingsOpenMs = now
         val ctx: Context = activity
         val sp = CrunchyrollPrefs.init(ctx)
         val palette = DialogLayoutHelper.appNativePalette(
@@ -709,6 +715,9 @@ private object CrunchyrollRuntime {
                     OptionItem("player_controls_pip", "Picture-in-Picture", "Toolbar PiP button & solid PiP actions", "Adds a PiP toolbar button and native PiP with solid Rewind 10s, Play/Pause, and Forward 10s actions."),
                     OptionItem("speed_aspect_gestures", "Speed, Aspect Ratio & Gestures", "0.25x-4x speed, Fit/Fill/Zoom & swipe HUD", "Adds Speed and Aspect Ratio toolbar pills, 2x hold-to-boost, and brightness/volume swipe HUD."),
                     OptionItem("subtitle_customization", "Subtitle Drag & Pinch Resize", "Drag to move, pinch to resize subtitles", "Lets you drag subtitles vertically and pinch-to-resize them directly on the video player."),
+                    OptionItem("auto_skip_intro", "Auto-Skip Intro & Recap", "Automatically click Skip Intro/Recap buttons", "Automatically triggers Crunchyroll's native Skip Intro, Skip Recap, Skip Ending, and Skip Preview buttons when visible.", defaultOn = false),
+                    OptionItem("remember_playback_speed", "Remember Playback Speed", "Restore selected playback speed across episodes", "Saves and restores your selected playback speed across episodes while keeping 2.0x hold-to-boost temporary.", defaultOn = true),
+                    OptionItem("fast_controls_hide", "Fast Controls Auto-Hide", "Hide player overlay controls sooner (tap summary to set delay)", "Reduces player overlay auto-hide timeout after tapping or seeking. Tap to toggle or use the delay selector sub-menu.", defaultOn = false),
                 ),
             ),
             SectionSpec(
@@ -783,6 +792,31 @@ private object CrunchyrollRuntime {
                     setOnCheckedChangeListener { _, checked ->
                         sp.edit().putBoolean("ui_${opt.key}", checked).apply()
                     }
+                }
+                if (opt.key == "fast_controls_hide") {
+                    val delayBtn = TextView(ctx).apply {
+                        val curMs = sp.getInt("ui_controls_hide_ms", 1800)
+                        text = String.format(Locale.US, "%.1fs", curMs / 1000f)
+                        textSize = 12f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(palette.accent)
+                        background = GradientDrawable().apply {
+                            setColor(Color.argb(38, 244, 117, 33))
+                            cornerRadius = dp(12f).toFloat()
+                            setStroke(dp(1f).coerceAtLeast(1), Color.argb(120, 244, 117, 33))
+                        }
+                        setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
+                        setOnClickListener {
+                            showAutoHideSubMenu(activity, palette, typeface, sp) { newMs ->
+                                text = String.format(Locale.US, "%.1fs", newMs / 1000f)
+                                if (!toggle.isChecked) toggle.isChecked = true
+                            }
+                        }
+                    }
+                    row.addView(delayBtn, LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginEnd = dp(8f) })
                 }
                 row.addView(toggle)
                 row.setOnClickListener { toggle.isChecked = !toggle.isChecked }
@@ -877,9 +911,93 @@ private object CrunchyrollRuntime {
         })
 
         dialog = AlertDialog.Builder(activity).setView(root).create()
+        activeSettingsDialog = java.lang.ref.WeakReference(dialog)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.show()
         DialogLayoutHelper.applyResponsiveWindowWidth(dialog.window, ctx)
+    }
+
+    private fun showAutoHideSubMenu(
+        activity: Activity,
+        palette: DialogLayoutHelper.ThemePalette,
+        typeface: Typeface,
+        sp: SharedPreferences,
+        onSelected: (Int) -> Unit,
+    ) {
+        val ctx: Context = activity
+        val dp = { v: Float -> DialogLayoutHelper.dp(ctx, v) }
+        val options = listOf(
+            1000 to "1.0s (Instant)",
+            1500 to "1.5s (Very Fast)",
+            1800 to "1.8s (Recommended)",
+            2500 to "2.5s (Balanced)",
+            3000 to "3.0s (Relaxed)",
+            5000 to "5.0s (Default)",
+        )
+        val currentMs = sp.getInt("ui_controls_hide_ms", 1800)
+
+        val root = DialogLayoutHelper.createMaxHeightLinearLayout(ctx, 0.7f).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(palette.bgColor)
+                cornerRadius = dp(20f).toFloat()
+            }
+            setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+        }
+        root.addView(TextView(ctx).apply {
+            text = "Controls Auto-Hide Delay"
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(palette.textPrimary)
+            setPadding(dp(4f), 0, dp(4f), dp(10f))
+        })
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(palette.cardColor)
+                cornerRadius = dp(14f).toFloat()
+            }
+        }
+        lateinit var subDialog: AlertDialog
+        options.forEachIndexed { idx, (ms, label) ->
+            val itemRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14f), dp(13f), dp(14f), dp(13f))
+                setOnClickListener {
+                    sp.edit().putInt("ui_controls_hide_ms", ms).putBoolean("ui_fast_controls_hide", true).apply()
+                    onSelected(ms)
+                    subDialog.dismiss()
+                }
+            }
+            itemRow.addView(TextView(ctx).apply {
+                text = label
+                textSize = 14.5f
+                setTypeface(typeface, if (ms == currentMs) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (ms == currentMs) palette.accent else palette.textPrimary)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (ms == currentMs) {
+                itemRow.addView(TextView(ctx).apply {
+                    text = "✓"
+                    textSize = 15f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(palette.accent)
+                })
+            }
+            card.addView(itemRow)
+            if (idx < options.lastIndex) {
+                card.addView(View(ctx).apply {
+                    setBackgroundColor(palette.dividerColor)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                })
+            }
+        }
+        root.addView(card)
+        subDialog = AlertDialog.Builder(activity).setView(root).create()
+        subDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        subDialog.show()
+        DialogLayoutHelper.applyResponsiveWindowWidth(subDialog.window, ctx)
     }
 }
 

@@ -1,13 +1,13 @@
-// Ported from kveld9/kveld-extra-morphe-patches (GPL-3.0).
+// Ported from SysAdminDoc/hushfeed (GPL-3.0).
 // Modified by a092devs for NexFusion Extras, December 2026.
 
 package io.github.a092devs.nexfusion.extras.tiktok
 
-import com.kveld9.morphe.extension.tiktok.TikTokContentFilterHook
-import com.kveld9.morphe.extension.tiktok.TikTokFeedAdFilter
-import com.kveld9.morphe.extension.tiktok.TikTokLoginHook
-import com.kveld9.morphe.extension.tiktok.TikTokPrivacyHook
-import com.kveld9.morphe.extension.tiktok.TikTokShareHostHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokContentFilterHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokFeedAdFilter
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokLoginHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokPrivacyHook
+import io.github.a092devs.nexfusion.extras.tiktok.hooks.TikTokShareHostHook
 import io.github.a092devs.nexfusion.PatcherLog
 import io.github.a092devs.nexfusion.compat.XC_MethodReplacement
 import io.github.a092devs.nexfusion.compat.XposedBridge
@@ -223,6 +223,16 @@ val BypassScreenCapturePatch = patch(
         hookAllByNameConst(cls, "run", null)
     }
     hookAllByNameConst("com.ss.android.ugc.aweme.feedback.screenshot.ScreenShotFeedbackService", "onShot", false)
+    runCatching {
+        Fingerprint(
+            name = "invoke",
+            parameters = emptyList(),
+            returnType = "Ljava/lang/Object;",
+            strings = listOf("circle_search_block"),
+        ).hookMethod {
+            before { param -> param.result = false }
+        }
+    }.onFailure { PatcherLog.info(it) { "TikTok: CircleSearchBlock skipped" } }
 }
 
 val DisableHistoryRecordingPatch = patch(

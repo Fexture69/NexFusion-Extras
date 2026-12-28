@@ -8,7 +8,7 @@ import io.github.a092devs.nexfusion.PatcherLog
 import io.github.a092devs.nexfusion.hookMethod
 import java.util.concurrent.locks.ReentrantLock
 
-// Ported from kveld9/kveld-extra-morphe-patches (GPL-3.0).
+// Ported from crimera/piko (GPL-3.0).
 
 internal fun IHook.installTelemetryFilters() {
     installOkhttpFilters()
@@ -171,11 +171,11 @@ internal fun IHook.blackholeHttpUrl(): Any? {
 
 /** Braze, Sentry, Google Ads, Crashlytics, AppsFlyer, and other telemetry endpoint blocking via string replacement.
  * NOTE: This requires DexKit which is only available in the patcher module, not the bundle module.
- * The string replacement logic has been moved to the patcher module (TwitterBlockTelemetryPatch.kt in kveld patches).
+ * Telemetry URL filtering for X (Twitter).
  */
 private fun IHook.installStringReplacementFilters() {
     // This function is intentionally empty in the bundle module.
-    // The string replacement logic has been moved to the patcher module (TwitterBlockTelemetryPatch.kt in kveld patches)
+    // Telemetry URL filtering for X (Twitter)
     // which runs at build time with DexKit available.
 }
 

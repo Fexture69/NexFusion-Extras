@@ -8,4 +8,6 @@
     <string name="patch_desc_disable_crash_reporting">Firebase Crashlytics का स्वचालित संग्रह और अपवाद रिपोर्टिंग अक्षम करता है।</string>
     <string name="patch_name_disable_crashguard">CrashGuard अक्षम करें</string>
     <string name="patch_desc_disable_crashguard">CrashGuard नेटिव क्रैश लाइब्रेरी इनिशियलाइज़ेशन को अक्षम करता है।</string>
+    <string name="patch_name_disable_analytics">एनालिटिक्स बंद करें</string>
+    <string name="patch_desc_disable_analytics">Firebase Analytics और टेलीमेट्री संग्रह को अक्षम करता है।</string>
 </resources>

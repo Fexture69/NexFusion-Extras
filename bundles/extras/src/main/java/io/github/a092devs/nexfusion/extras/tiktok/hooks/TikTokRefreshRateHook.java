@@ -1,4 +1,4 @@
-package com.kveld9.morphe.extension.tiktok;
+package io.github.a092devs.nexfusion.extras.tiktok.hooks;
 
 import android.app.Activity;
 import android.os.Build;

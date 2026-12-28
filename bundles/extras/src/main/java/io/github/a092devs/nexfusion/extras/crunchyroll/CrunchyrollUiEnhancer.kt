@@ -54,6 +54,7 @@ internal object CrunchyrollUiEnhancer {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val styledControls = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
     private val hookedPlayerViewClasses = Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var skipOverlayUntilMs = 0L
     private val wiredSubViews = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 
     fun registerAndWireSubtitleView(subView: View) {
@@ -210,6 +211,7 @@ internal object CrunchyrollUiEnhancer {
                 if (enableSpeedAspect) {
                     restoreSavedSpeedAndAspect(activity, controlsLayout, playerProvider)
                 }
+                wireAutoSkipIntro(activity, controlsLayout)
             } else {
                 if (enableSpeedAspect) {
                     addSpeedPill(activity, targetRow, playerProvider)
@@ -221,6 +223,7 @@ internal object CrunchyrollUiEnhancer {
                 if (enablePip) {
                     addPipButton(activity, targetRow, onPipClick)
                 }
+                wireAutoSkipIntro(activity, controlsLayout)
             }
         }
     }
@@ -336,7 +339,8 @@ internal object CrunchyrollUiEnhancer {
             val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode
             val toolbarVis = toolbarById != null && toolbarById.visibility == View.VISIBLE && toolbarById.alpha > 0.05f
             val timelineVis = timelineById != null && timelineById.visibility == View.VISIBLE && timelineById.alpha > 0.05f
-            val shouldShow = !inPip && (toolbarVis || timelineVis)
+            val skipBusy = android.os.SystemClock.uptimeMillis() < skipOverlayUntilMs
+            val shouldShow = !inPip && !skipBusy && (toolbarVis || timelineVis)
             val targetVis = if (shouldShow) View.VISIBLE else View.GONE
             if (row.visibility != targetVis) row.visibility = targetVis
             val refAlpha = when {
@@ -451,8 +455,45 @@ internal object CrunchyrollUiEnhancer {
         bar.addView(makeIconBtn("Subtitles", createSubBitmap(activity)) {
             showSubtitleDialog(activity)
         })
-
+        // 5. Fullscreen / Landscape toggle (uses Crunchyroll's native fullscreen button so orientation sticks; hides duplicate top-right button)
         val pkg = activity.packageName
+        val nativeFsId = controlsLayout.resources.getIdentifier("fullscreen", "id", pkg).takeIf { it != 0 } ?: 0x7f0b0154
+        val nativeFsBtn = controlsLayout.findViewById<View>(nativeFsId)
+            ?: (toolbarRow as? ViewGroup)?.let { row ->
+                (0 until row.childCount).map { row.getChildAt(it) }.firstOrNull { v ->
+                    v.id == 0x7f0b0154 || v.contentDescription?.toString()?.contains("full", ignoreCase = true) == true
+                }
+            }
+        nativeFsBtn?.let { nfs ->
+            nfs.alpha = 0f
+            nfs.isClickable = false
+            nfs.isFocusable = false
+            nfs.layoutParams?.let { lp ->
+                lp.width = 0
+                lp.height = 0
+                nfs.layoutParams = lp
+            }
+        }
+        val fsBtn = makeIconBtn("Fullscreen", createFullscreenBitmap(activity, isLandscape(activity))) { btn ->
+            val toggledNative = nativeFsBtn?.let { nfs ->
+                runCatching { nfs.callOnClick() }.getOrDefault(false)
+            } ?: false
+            if (!toggledNative) {
+                val nextLand = !isLandscape(activity)
+                activity.requestedOrientation = if (nextLand) {
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+                btn.setImageBitmap(createFullscreenBitmap(activity, nextLand))
+            } else {
+                mainHandler.postDelayed({
+                    btn.setImageBitmap(createFullscreenBitmap(activity, isLandscape(activity)))
+                }, 150L)
+            }
+        }
+        bar.addView(fsBtn)
+
         val toolbarById = controlsLayout.resources.getIdentifier("player_toolbar", "id", pkg)
             .takeIf { it != 0 }?.let { controlsLayout.findViewById<View>(it) } ?: toolbarRow
         val timelineById = controlsLayout.resources.getIdentifier("timeline", "id", pkg)
@@ -461,7 +502,8 @@ internal object CrunchyrollUiEnhancer {
             val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode
             val toolbarVis = toolbarById != null && toolbarById.visibility == View.VISIBLE && toolbarById.alpha > 0.05f
             val timelineVis = timelineById != null && timelineById.visibility == View.VISIBLE && timelineById.alpha > 0.05f
-            val shouldShow = !inPip && (toolbarVis || timelineVis)
+            val skipBusy = android.os.SystemClock.uptimeMillis() < skipOverlayUntilMs
+            val shouldShow = !inPip && !skipBusy && (toolbarVis || timelineVis)
             val targetVis = if (shouldShow) View.VISIBLE else View.GONE
             if (bar.visibility != targetVis) bar.visibility = targetVis
             val refAlpha = when {
@@ -657,6 +699,39 @@ internal object CrunchyrollUiEnhancer {
         val fm = tp.fontMetrics
         val ty = s / 2f - (fm.ascent + fm.descent) / 2f
         c.drawText("CC", s / 2f, ty, tp)
+        return bmp
+    }
+
+    private fun isLandscape(ctx: Context): Boolean =
+        ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    private fun createFullscreenBitmap(ctx: Context, landscape: Boolean): Bitmap {
+        val s = dp(ctx, 24f)
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = dpf(ctx, 1.8f)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val a = s * 0.20f
+        val b = s * 0.80f
+        val arm = s * 0.18f
+        if (!landscape) {
+            // Expand corners (enter fullscreen/landscape)
+            c.drawLine(a, a + arm, a, a, p); c.drawLine(a, a, a + arm, a, p)
+            c.drawLine(b - arm, a, b, a, p); c.drawLine(b, a, b, a + arm, p)
+            c.drawLine(a, b - arm, a, b, p); c.drawLine(a, b, a + arm, b, p)
+            c.drawLine(b - arm, b, b, b, p); c.drawLine(b, b, b, b - arm, p)
+        } else {
+            // Collapse corners (exit fullscreen/portrait)
+            c.drawLine(a + arm, a, a + arm, a + arm, p); c.drawLine(a, a + arm, a + arm, a + arm, p)
+            c.drawLine(b - arm, a, b - arm, a + arm, p); c.drawLine(b, a + arm, b - arm, a + arm, p)
+            c.drawLine(a, b - arm, a + arm, b - arm, p); c.drawLine(a + arm, b - arm, a + arm, b, p)
+            c.drawLine(b - arm, b - arm, b, b - arm, p); c.drawLine(b - arm, b - arm, b - arm, b, p)
+        }
         return bmp
     }
 
@@ -1015,13 +1090,83 @@ internal object CrunchyrollUiEnhancer {
         val savedSubLift = sp.getFloat("ui_sub_lift_dp", 0f)
         mainHandler.postDelayed({
             if (!activity.isFinishing && !activity.isDestroyed) {
-                if (abs(savedSpeed - 1.0f) > 0.01f) applyPlaybackSpeed(playerProvider(), savedSpeed)
+                if (CrunchyrollPrefs.getBool(activity, "remember_playback_speed", true) && abs(savedSpeed - 1.0f) > 0.01f) {
+                    applyPlaybackSpeed(playerProvider(), savedSpeed)
+                }
                 if (savedAspect != 0) applyAspectResizeMode(activity, anchor, ASPECT_MODES[savedAspect])
                 if (abs(savedSubScale - 1.0f) > 0.01f || savedSubLift > 0f) {
                     applySubtitlesTransform(activity, savedSubScale, savedSubLift)
                 }
             }
         }, 450L)
+    }
+
+    private fun wireAutoSkipIntro(activity: Activity, controlsLayout: ViewGroup) {
+        val tagKey = 0x7F0B7951
+        if (controlsLayout.getTag(tagKey) == true) return
+        controlsLayout.setTag(tagKey, true)
+        var lastClickMs = 0L
+        val skipLabels = setOf("skip intro", "skip recap", "skip ending", "skip preview", "skip credits")
+        fun styleSkipButton(target: View) {
+            if (target.getTag(0x7F0B7952) == true) return
+            target.setTag(0x7F0B7952, true)
+            target.background = GradientDrawable().apply {
+                setColor(0xD814151A.toInt())
+                cornerRadius = dpf(activity, 20f)
+                setStroke(dp(activity, 1.5f).coerceAtLeast(1), 0xB3F47521.toInt())
+            }
+            target.elevation = dpf(activity, 6f)
+        }
+        fun findAndClickSkip(v: View): Boolean {
+            if (!v.isShown) return false
+            if (v is TextView && v !is android.widget.EditText) {
+                val txt = v.text?.toString()?.trim()?.lowercase(Locale.ROOT)
+                if (txt != null && txt in skipLabels) {
+                    var clickTarget: View? = v
+                    while (clickTarget != null && !clickTarget.isClickable && clickTarget !== controlsLayout) {
+                        clickTarget = clickTarget.parent as? View
+                    }
+                    val target = if (clickTarget != null && clickTarget.isClickable) clickTarget else v
+                    styleSkipButton(target)
+                    target.performClick()
+                    return true
+                }
+            }
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (findAndClickSkip(v.getChildAt(i))) return true
+                }
+            }
+            return false
+        }
+        controlsLayout.viewTreeObserver.addOnGlobalLayoutListener {
+            val root = activity.window?.decorView ?: controlsLayout
+            if (!CrunchyrollPrefs.getBool(activity, "auto_skip_intro", false)) {
+                // Still apply Liquid Glass style to visible Skip Intro/Recap buttons even if auto-skip is off
+                fun styleOnly(v: View) {
+                    if (!v.isShown) return
+                    if (v is TextView && v !is android.widget.EditText) {
+                        val txt = v.text?.toString()?.trim()?.lowercase(Locale.ROOT)
+                        if (txt != null && txt in skipLabels) {
+                            var clickTarget: View? = v
+                            while (clickTarget != null && !clickTarget.isClickable && clickTarget !== controlsLayout) {
+                                clickTarget = clickTarget.parent as? View
+                            }
+                            styleSkipButton(if (clickTarget != null && clickTarget.isClickable) clickTarget else v)
+                        }
+                    } else if (v is ViewGroup) {
+                        for (i in 0 until v.childCount) styleOnly(v.getChildAt(i))
+                    }
+                }
+                styleOnly(root)
+                return@addOnGlobalLayoutListener
+            }
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastClickMs < 1500L) return@addOnGlobalLayoutListener
+            if (findAndClickSkip(root)) {
+                lastClickMs = now
+            }
+        }
     }
 
     fun applyPlaybackSpeed(player: Any?, speed: Float) {
@@ -1054,6 +1199,13 @@ internal object CrunchyrollUiEnhancer {
         playerView: View,
         playerProvider: () -> Any?,
     ) {
+        if (CrunchyrollPrefs.getBool(activity, "fast_controls_hide", false)) {
+            val timeoutMs = CrunchyrollPrefs.init(activity).getInt("ui_controls_hide_ms", 1800)
+            runCatching {
+                playerView.javaClass.getMethod("setControllerShowTimeoutMs", Int::class.javaPrimitiveType)
+                    .invoke(playerView, timeoutMs)
+            }
+        }
         val cls = playerView.javaClass
         if (!hookedPlayerViewClasses.add(cls.name)) return
 
@@ -1066,6 +1218,82 @@ internal object CrunchyrollUiEnhancer {
         var startVol = 0
         var maxVol = 15
         var hudView: TextView? = null
+        var skipPillView: TextView? = null
+        var skipActive = false
+        var skipDirection = 0 // -1 rewind, +1 forward
+        var skipTotalSec = 0
+        var lastSkipTapUptime = 0L
+        var hideHudRunnable: Runnable? = null
+        var hideSkipRunnable: Runnable? = null
+
+        fun hidePlayerControlsForSkip() {
+            skipOverlayUntilMs = android.os.SystemClock.uptimeMillis() + 900L
+            runCatching { playerView.javaClass.getMethod("hideController").invoke(playerView) }
+            val centerOverlay = playerView.findViewWithTag<View>("nf_cr_center_overlay")
+                ?: activity.window?.decorView?.findViewWithTag("nf_cr_center_overlay")
+            centerOverlay?.let {
+                it.alpha = 0f
+                it.visibility = View.GONE
+            }
+            val bottomBar = playerView.findViewWithTag<View>("nf_cr_glass_bottom_bar")
+                ?: activity.window?.decorView?.findViewWithTag("nf_cr_glass_bottom_bar")
+            bottomBar?.let {
+                it.alpha = 0f
+                it.visibility = View.GONE
+            }
+            val pkg = activity.packageName
+            val ctrlRoot = (centerOverlay?.parent as? ViewGroup) ?: playerView
+            ctrlRoot.resources.getIdentifier("player_toolbar", "id", pkg)
+                .takeIf { it != 0 }?.let { ctrlRoot.findViewById<View>(it) }?.let { it.visibility = View.GONE }
+            ctrlRoot.resources.getIdentifier("timeline", "id", pkg)
+                .takeIf { it != 0 }?.let { ctrlRoot.findViewById<View>(it) }?.let { it.visibility = View.GONE }
+        }
+
+        fun showSkipPill(dir: Int, totalSec: Int) {
+            val content = activity.findViewById<ViewGroup>(android.R.id.content) as? FrameLayout ?: return
+            // Hide center controller overlay so only the glowing skip indicator is visible during seek
+            hidePlayerControlsForSkip()
+            mainHandler.post { hidePlayerControlsForSkip() }
+            val pill = skipPillView ?: (content.findViewWithTag<TextView>("nf_cr_skip_pill") ?: TextView(activity).apply {
+                tag = "nf_cr_skip_pill"
+                textSize = 15.5f
+                setTypeface(Typeface.DEFAULT_BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xD91A120E.toInt(), 0xE6281910.toInt()),
+                ).apply {
+                    cornerRadius = dpf(activity, 26f)
+                    setStroke(dp(activity, 1.8f).coerceAtLeast(1), 0xE6F47521.toInt())
+                }
+                elevation = dpf(activity, 10f)
+                setPadding(dp(activity, 22f), dp(activity, 12f), dp(activity, 22f), dp(activity, 12f))
+                content.addView(this)
+            }).also { skipPillView = it }
+            val lp = (pill.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            lp.gravity = (if (dir < 0) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
+            lp.marginStart = if (dir < 0) dp(activity, 48f) else 0
+            lp.marginEnd = if (dir > 0) dp(activity, 48f) else 0
+            pill.layoutParams = lp
+            pill.text = if (dir < 0) "<< -${totalSec}s" else "+${totalSec}s >>"
+            pill.visibility = View.VISIBLE
+            pill.alpha = 1f
+            pill.scaleX = 0.94f
+            pill.scaleY = 0.94f
+            pill.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
+            hideSkipRunnable?.let { mainHandler.removeCallbacks(it) }
+            hideSkipRunnable = Runnable {
+                skipActive = false
+                skipTotalSec = 0
+                skipDirection = 0
+                skipOverlayUntilMs = 0L
+                pill.visibility = View.GONE
+            }.also { mainHandler.postDelayed(it, 800L) }
+        }
 
         val boostRunnable = Runnable {
             mode = 3
@@ -1082,12 +1310,20 @@ internal object CrunchyrollUiEnhancer {
                     val third = pvWidth / 3f
                     when {
                         e.rawX < third -> {
+                            skipActive = true
+                            skipDirection = -1
+                            skipTotalSec = 10
+                            lastSkipTapUptime = android.os.SystemClock.uptimeMillis()
                             seekPlayerRelative(p, -10_000L)
-                            hudView = showOrUpdateHud(activity, hudView, "-10s")
+                            showSkipPill(-1, skipTotalSec)
                         }
                         e.rawX > third * 2f -> {
+                            skipActive = true
+                            skipDirection = 1
+                            skipTotalSec = 10
+                            lastSkipTapUptime = android.os.SystemClock.uptimeMillis()
                             seekPlayerRelative(p, 10_000L)
-                            hudView = showOrUpdateHud(activity, hudView, "+10s")
+                            showSkipPill(1, skipTotalSec)
                         }
                         else -> {
                             val playing = runCatching { p.javaClass.getMethod("isPlaying").invoke(p) as? Boolean }.getOrNull() ?: false
@@ -1096,9 +1332,11 @@ internal object CrunchyrollUiEnhancer {
                                 else p.javaClass.getMethod("play").invoke(p)
                             }
                             hudView = showOrUpdateHud(activity, hudView, if (playing) "Paused" else "Playing")
+                            hideHudRunnable?.let { mainHandler.removeCallbacks(it) }
+                            hideHudRunnable = Runnable { hudView?.visibility = View.GONE }
+                                .also { mainHandler.postDelayed(it, 700L) }
                         }
                     }
-                    hudView?.let { h -> mainHandler.postDelayed({ h.visibility = View.GONE }, 700L) }
                     return true
                 }
             },
@@ -1107,12 +1345,36 @@ internal object CrunchyrollUiEnhancer {
         runCatching {
             XposedBridge.hookAllMethods(
                 cls,
-                "onTouchEvent",
+                "dispatchTouchEvent",
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val v = param.thisObject as? View ?: return
                         val ev = param.args.firstOrNull() as? MotionEvent ?: return
                         val act = v.context as? Activity ?: activity
+                        // Unlimited multi-tap continuation while skip streak is active
+                        if (ev.actionMasked == MotionEvent.ACTION_DOWN && skipActive &&
+                            android.os.SystemClock.uptimeMillis() - lastSkipTapUptime <= 750L
+                        ) {
+                            val pvWidth = act.window?.decorView?.width?.takeIf { it > 0 } ?: 0
+                            val third = pvWidth / 3f
+                            val tapDir = when {
+                                pvWidth > 0 && ev.rawX < third -> -1
+                                pvWidth > 0 && ev.rawX > third * 2f -> 1
+                                else -> 0
+                            }
+                            if (tapDir != 0 && tapDir == skipDirection) {
+                                val p = playerProvider()
+                                if (p != null) {
+                                    skipTotalSec += 10
+                                    lastSkipTapUptime = android.os.SystemClock.uptimeMillis()
+                                    seekPlayerRelative(p, tapDir * 10_000L)
+                                    showSkipPill(tapDir, skipTotalSec)
+                                    mainHandler.removeCallbacks(boostRunnable)
+                                    param.result = true
+                                    return
+                                }
+                            }
+                        }
                         if (doubleTapDetector.onTouchEvent(ev)) {
                             mainHandler.removeCallbacks(boostRunnable)
                             param.result = true
@@ -1190,7 +1452,17 @@ internal object CrunchyrollUiEnhancer {
         val dur = runCatching { player.javaClass.getMethod("getDuration").invoke(player) as? Long }.getOrNull() ?: -1L
         var target = (pos + deltaMs).coerceAtLeast(0L)
         if (dur > 0L) target = target.coerceAtMost(dur)
-        runCatching { player.javaClass.getMethod("seekTo", Long::class.javaPrimitiveType).invoke(player, target) }
+        val ok = runCatching {
+            player.javaClass.getMethod("seekTo", Long::class.javaPrimitiveType).invoke(player, target)
+            true
+        }.getOrDefault(false)
+        if (!ok) {
+            runCatching {
+                val idx = player.javaClass.getMethod("getCurrentMediaItemIndex").invoke(player) as? Int ?: 0
+                player.javaClass.getMethod("seekTo", Int::class.javaPrimitiveType, Long::class.javaPrimitiveType)
+                    .invoke(player, idx, target)
+            }
+        }
     }
 
     private fun showOrUpdateHud(activity: Activity, existing: TextView?, text: String): TextView? {

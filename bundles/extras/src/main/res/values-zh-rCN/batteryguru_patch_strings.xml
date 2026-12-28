@@ -8,4 +8,6 @@
     <string name="patch_desc_disable_crash_reporting">禁用 Firebase Crashlytics 自动收集与异常上报。</string>
     <string name="patch_name_disable_crashguard">禁用 CrashGuard</string>
     <string name="patch_desc_disable_crashguard">禁用 CrashGuard 原生崩溃库初始化。</string>
+    <string name="patch_name_disable_analytics">禁用分析</string>
+    <string name="patch_desc_disable_analytics">禁用 Firebase Analytics 和遥测数据收集。</string>
 </resources>

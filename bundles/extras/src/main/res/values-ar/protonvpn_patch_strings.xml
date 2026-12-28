@@ -8,4 +8,6 @@
     <string name="patch_name_remove_server_change_delay">إزالة تأخير تغيير الخادم</string>
     <string name="patch_name_show_free_server_locations">إظهار مواقع الخوادم المجانية</string>
     <string name="patch_name_unlock_advanced_settings_netshield">فتح الإعدادات المتقدمة وNetShield</string>
+    <string name="patch_name_enable_guest_mode">تفعيل وضع الضيف</string>
+    <string name="patch_desc_enable_guest_mode">يتيح استخدام Proton VPN بدون تسجيل الدخول إلى حساب.</string>
 </resources>

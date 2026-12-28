@@ -8,4 +8,6 @@
     <string name="patch_name_remove_server_change_delay">सर्वर चेंज डिले हटाएँ</string>
     <string name="patch_name_show_free_server_locations">फ़्री सर्वर लोकेशंस दिखाएँ</string>
     <string name="patch_name_unlock_advanced_settings_netshield">एडवांस्ड सेटिंग्स और NetShield अनलॉक करें</string>
+    <string name="patch_name_enable_guest_mode">गेस्ट मोड सक्षम करें</string>
+    <string name="patch_desc_enable_guest_mode">बिना खाते में साइन इन किए Proton VPN का उपयोग करने की अनुमति देता है।</string>
 </resources>

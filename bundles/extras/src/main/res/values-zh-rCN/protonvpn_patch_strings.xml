@@ -8,4 +8,6 @@
     <string name="patch_name_remove_server_change_delay">移除切换服务器冷却</string>
     <string name="patch_name_show_free_server_locations">显示免费服务器位置</string>
     <string name="patch_name_unlock_advanced_settings_netshield">解锁高级设置与 NetShield</string>
+    <string name="patch_name_enable_guest_mode">启用访客模式</string>
+    <string name="patch_desc_enable_guest_mode">允许在不登录账号的情况下使用 Proton VPN。</string>
 </resources>

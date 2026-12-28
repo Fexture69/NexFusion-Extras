@@ -8,4 +8,6 @@
     <string name="patch_desc_disable_crash_reporting">يعطل الجمع التلقائي لـ Firebase Crashlytics وإرسال تقارير الاستثناءات.</string>
     <string name="patch_name_disable_crashguard">تعطيل CrashGuard</string>
     <string name="patch_desc_disable_crashguard">يعطل تهيئة مكتبة الأعطال الأصلية CrashGuard.</string>
+    <string name="patch_name_disable_analytics">تعطيل التحليلات</string>
+    <string name="patch_desc_disable_analytics">يعطل Firebase Analytics وجمع بيانات القياس عن بُعد.</string>
 </resources>

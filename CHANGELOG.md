@@ -4,6 +4,22 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.69
+
+- **Crunchyroll**
+  - Add glowing double-tap skip overlay with unlimited multi-tap accumulation and hide center controls while seeking
+  - Move Fullscreen/Landscape toggle to the bottom glass control bar and hide the duplicate top-right button
+  - Add Remember Playback Speed and Fast Controls Auto-Hide with a themed delay sub-menu
+  - Fix duplicate NexFusion settings popup on Home long-press
+
+- **WhatsApp**
+  - Fix status download targeting for the currently viewed status and bring the deleted status badge to the front
+  - Fix message & status read toast notifications
+  - Fix edit history diffing on quoted replies and remove forced 12-hour AM/PM time toggle
+
+- **TikTok & TikTok Lite**
+  - Migrate hooks to `SysAdminDoc/hushfeed` and add Circle to Search unblock
+
 ## 1.0.68
 
 - **WhatsApp**: Added a set of new experimental features (online/status/message-read/status-deleted toasts, online dot indicator, status expiration timer, custom timestamps, double-tap to react, custom voice speed, HD voice notes, video note & cover photo downloaders, per-contact custom privacy, custom DPI, and more). Many of these are experimental and may not work on all WhatsApp versions yet — we will fix them as users report issues. Also added ban warnings on high-risk toggles, red deleted status/message icons, fixed the `"edited"` text false-positive, and enabled automatic alphabetical sorting in settings.
