@@ -1,20 +1,9 @@
 package io.github.a092devs.nexfusion.extras.life360
 
 import io.github.a092devs.nexfusion.compat.XC_MethodHook
+import io.github.a092devs.nexfusion.hookMethod
 import io.github.a092devs.nexfusion.compat.XposedHelpers
 import io.github.a092devs.nexfusion.patch
-
-/**
- * Debug sink.
- *
- * `Log.i` from a bundle never reaches logcat on this setup, and the app is not far enough along in
- * `Application.onCreate` for `currentApplication()` to be non-null, so both obvious channels are
- * dead. `PatcherLog.state` is the framework's own always-on, file-backed channel
- * (`files/nexfusion/nexfusion.log`), which we know works because the apply summary lands there.
- */
-private fun dbg(msg: String) {
-    io.github.a092devs.nexfusion.PatcherLog.state { "L360 $msg" }
-}
 
 /*
  * Unlock Platinum — Life360 26.48.0.
@@ -64,9 +53,8 @@ val UnlockPlatinum = patch(
     name = "Unlock Platinum",
     description = "Unlocks Life360 Platinum and every paid feature. Skips the local entitlement " +
         "decision layer; server-validated data still reads as free.",
-    use = true,
+    use = false,
 ) {
-    dbg("UnlockPlatinum apply() entered, bundle build=2026-12-27-CADENCE-1S")
 
     // ------------------------------------------------------------------ resolved constants
     //
@@ -115,72 +103,34 @@ val UnlockPlatinum = patch(
         }.getOrNull()
     }
 
-    /** iq60.PLATINUM — the entitlement enum used as the key of every per-SKU map. */
-    val skuPlatinum by lazy {
-        runCatching {
-            XposedHelpers.getStaticObjectField(
-                XposedHelpers.findClass("iq60", classLoader),
-                "PLATINUM",
-            )
-        }.getOrNull()
+    /** The tier enum, discovered from its own constant names rather than a class name. */
+    val skuPlatinum: Any? by lazy { runCatching { life360PlatinumTier(this) }.getOrNull() }
+
+    /** Every tier the matrix asks about; read by constant name, never by ordinal. */
+    val tierConstants: List<Any> by lazy {
+        runCatching { life360TierConstants(this) }.getOrDefault(emptyList())
     }
 
-    /** The iq60 enum class itself, needed as a constructor parameter type. */
-    val iq60Class by lazy {
-        runCatching { XposedHelpers.findClass("iq60", classLoader) }.getOrNull()
-    }
+    /** The "roadside assistance available" payload. */
+    val roadsideAvailable: Any? by lazy { buildRoadsideAvailable(this) }
 
-    /** h130.a — the "roadside assistance available" payload (Lh130; extends Li130;). */
-    val roadsideAvailable by lazy {
-        runCatching {
-            XposedHelpers.getStaticObjectField(XposedHelpers.findClass("h130", classLoader), "a")
-        }.getOrNull()
-    }
+    /** The Tile device package singleton. */
+    val tilePackage: Any? by lazy { buildTilePackage(this) }
 
-    /** owz.a — the Tile device package (Lowz; implements Lqwz;). */
-    val tilePackage by lazy {
-        runCatching {
-            XposedHelpers.getStaticObjectField(XposedHelpers.findClass("owz", classLoader), "a")
-        }.getOrNull()
-    }
+    /** A reimbursement amount, built through the discovered value class. */
+    fun reimbursement(): Any? = buildReimbursement(this, REIMBURSEMENT_CENTS)
 
-    /** new ho10(cents, ewz.USD) — a reimbursement amount. */
-    fun reimbursement(): Any? = runCatching {
-        val ctor = XposedHelpers.findConstructorExact(
-            XposedHelpers.findClass("ho10", classLoader),
-            Int::class.javaPrimitiveType,
-            XposedHelpers.findClass("ewz", classLoader),
-        )
-        ctor.newInstance(
-            REIMBURSEMENT_CENTS,
-            XposedHelpers.getStaticObjectField(
-                XposedHelpers.findClass("ewz", classLoader),
-                "USD",
-            ),
-        )
-    }.getOrNull()
-
-    /** new iwz(false) — SOS emergency dispatch is available, but the caller is not the victim. */
-    fun sosDispatch(): Any? = runCatching {
-        XposedHelpers.findConstructorExact(
-            XposedHelpers.findClass("iwz", classLoader),
-            Boolean::class.javaPrimitiveType,
-        ).newInstance(false)
-    }.getOrNull()
+    /** SOS emergency dispatch is available, but the caller is not the victim. */
+    fun sosDispatch(): Any? = buildEmergencyDispatch(this)
 
     /**
-     * [PLACE_ALERT_CAP] as an sd3, rather than [td3.a] (Unlimited).
+     * [PLACE_ALERT_CAP] as the `Limited` quota branch rather than `Unlimited`.
      *
-     * The membership matrix pipes this through ((sd3) x).a; a plain int would ClassCastException.
-     * Unlimited is legal here too, but Limited is the safer choice against any consumer that
-     * assumes the quota is tractable arithmetic.
+     * The membership matrix pipes this through the branch's value; a plain int would
+     * ClassCastException. Unlimited is legal here too, but Limited is the safer choice against any
+     * consumer that assumes the quota is tractable arithmetic.
      */
-    fun placeAlertCap(): Any? = runCatching {
-        XposedHelpers.findConstructorExact(
-            XposedHelpers.findClass("sd3", classLoader),
-            Int::class.javaPrimitiveType,
-        ).newInstance(PLACE_ALERT_CAP)
-    }.getOrNull()
+    fun placeAlertCap(): Any? = buildLimitedQuota(this, PLACE_ALERT_CAP)
 
     /**
      * Single-entry LinkedHashMap keyed by iq60.PLATINUM.
@@ -214,36 +164,11 @@ val UnlockPlatinum = patch(
      * previous single-entry behaviour rather than crashing out of the whole patch.
      */
     fun tierMap(value: Any?): Map<Any?, Any?> {
-        val out = LinkedHashMap<Any?, Any?>(16)
-        val tiers = runCatching {
-            val cls = XposedHelpers.findClass("iq60", classLoader)
-            arrayOf("FREE", "SILVER", "GOLD", "PLATINUM", "LIFE360_PLUS", "DRIVER_PROTECT")
-                .mapNotNull { XposedHelpers.getStaticObjectField(cls, it) }
-        }.getOrDefault(emptyList())
-
-        if (tiers.isEmpty()) return platinumMap(value)
-
-        for (tier in tiers) {
-            val skuId = runCatching {
-                XposedHelpers.callStaticMethod(
-                    XposedHelpers.findClass("vq60", classLoader),
-                    "a",
-                    tier,
-                ) as? String
-            }.getOrNull()
-            // Stock keys this map by vq60.b(skuId), NOT by the enum constant. Anything that
-            // re-resolves a tier through its SKU id has to find the same key.
-            val key = runCatching {
-                skuId?.let {
-                    XposedHelpers.callStaticMethod(
-                        XposedHelpers.findClass("vq60", classLoader),
-                        "b",
-                        it,
-                    )
-                }
-            }.getOrNull() ?: tier
-            out[key] = value
-        }
+        if (tierConstants.isEmpty()) return platinumMap(value)
+        val out = LinkedHashMap<Any?, Any?>(tierConstants.size)
+        // Stock re-resolves a tier through its SKU id before using it as a key, and that
+        // resolution is the identity on the enum constant itself, so the constant is the key.
+        for (tier in tierConstants) out[tier] = value
         return out
     }
 
@@ -384,16 +309,19 @@ val UnlockPlatinum = patch(
     // Rewriting the argument keeps the view's own layout logic intact; it just feeds it a
     // state that says the displayed tier is already owned.
 
+    val membershipTab = runCatching { resolveClass(this, life360MembershipTab) }.getOrNull()
+    val membershipStateClass = runCatching { resolveClass(this, life360MembershipState) }.getOrNull()
+    val tierEnumClass = runCatching { resolveClass(this, life360TierEnum) }.getOrNull()
+
     val membershipHookResult = runCatching {
-        MembershipTabSetMembershipStateFingerprint.hookMethod {
-            before { param ->
+        membershipTab!!.declaredMethods
+            .first { it.name == "setMembershipState" && it.parameterTypes.size == 1 }
+            .hookMethod(object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
                 val state = param.args[0]
-                dbg("setMembershipState fired state=${state?.javaClass?.name}")
                 if (state != null) {
-                    val premiumCircle = runCatching {
-                        XposedHelpers.findClass("h1s", classLoader)
-                    }.getOrNull()
-                    val tierClass = iq60Class
+                    val premiumCircle = membershipStateClass
+                    val tierClass = tierEnumClass
                     if (premiumCircle != null && tierClass != null) {
                         // Keep the tier the screen currently has selected (`h1s.b`) and only flip the
                         // "already purchased" boolean: rewriting the tier too would desync the tab
@@ -409,17 +337,12 @@ val UnlockPlatinum = patch(
                                 Boolean::class.javaPrimitiveType,
                             ).newInstance(selectedSku, true)
                         }.getOrNull()
-                        dbg(
-                            "setMembershipState: in=${state.javaClass.simpleName} " +
-                                "sku=$selectedSku rewritten=${owned != null}",
-                        )
                         if (owned != null) param.args[0] = owned
                     }
                 }
             }
-        }
+        })
     }
-    dbg("membership hook result=${membershipHookResult.exceptionOrNull()?.toString() ?: "OK"}")
 
     // ------------------------------------------------- CTA suppression (id-based)
     //
@@ -473,28 +396,30 @@ val UnlockPlatinum = patch(
 
     // Primary anchor: runs on every carousel page change, so the scrub survives re-inflation.
     runCatching {
-        MembershipTabSetFooterPriceFingerprint.hookMethod {
-            after { param ->
-                val view = param.thisObject as? android.view.View ?: return@after
+        membershipTab!!.declaredMethods
+            .first { it.name == "setFooterPrice" && it.parameterTypes.size == 1 }
+            .hookMethod(object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val view = param.thisObject as? android.view.View ?: return
                 scrubCta(view)
                 // Second pass once the view body's own work has settled.
                 view.post { scrubCta(view) }
-                dbg("setFooterPrice: CTA scrub applied")
             }
-        }
-    }.onFailure { dbg("setFooterPrice hook failed: $it") }
+        })
+    }
 
     // Backup anchor: cheap, idempotent, covers the case where the footer is never repainted.
     runCatching {
-        MembershipTabOnAttachedFingerprint.hookMethod {
-            after { param ->
-                val view = param.thisObject as? android.view.View ?: return@after
+        membershipTab!!.declaredMethods
+            .first { it.name == "onAttachedToWindow" && it.parameterTypes.isEmpty() }
+            .hookMethod(object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val view = param.thisObject as? android.view.View ?: return
                 scrubCta(view)
                 view.post { scrubCta(view) }
-                dbg("pwr.onAttachedToWindow: CTA scrub applied")
             }
-        }
-    }.onFailure { dbg("pwr.onAttachedToWindow hook failed: $it") }
+        })
+    }
 
     // ------------------------------------------------ PurchasedSkuInfo (cosmetic)
 
@@ -675,15 +600,15 @@ val UnlockPlatinum = patch(
     )
 
     runCatching {
-        FlagValueEvalFingerprint.hookMethod {
-            before { param ->
-                val flag = param.args?.firstOrNull() ?: return@before
+        life360FlagEvaluatorMethod(this)!!.hookMethod(object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                val flag = param.args?.firstOrNull() ?: return
                 val name = runCatching {
                     XposedHelpers.callMethod(flag, "getName") as? String
-                }.getOrNull() ?: return@before
+                }.getOrNull() ?: return
                 if (name in adFlags) param.result = java.lang.Boolean.FALSE
             }
-        }
+        })
     }
 
     // Premium entitlement flag becomes recognizable while the engine is being asked
@@ -719,8 +644,9 @@ val UnlockPlatinum = patch(
     // `too0.a` is the process-wide premium boolean the location-history retention path
     // (b3g.a -> too0.b()) reads to pick its 30-day vs 2-day window.
     runCatching {
-        val premiumFlag = XposedHelpers.findClass("too0", classLoader)
-        XposedHelpers.setStaticObjectField(premiumFlag, "a", java.lang.Boolean.TRUE)
+        val flag = resolvePremiumFlagField(this)
+        flag.isAccessible = true
+        flag.set(null, java.lang.Boolean.TRUE)
     }
 
     // ------------------------------------------- Faster location updates (actual cadence)
@@ -790,6 +716,5 @@ val UnlockPlatinum = patch(
             }
         }
 
-        dbg("faster-location: LocationRequest interval clamped to $fastestMs ms")
     }
 }
