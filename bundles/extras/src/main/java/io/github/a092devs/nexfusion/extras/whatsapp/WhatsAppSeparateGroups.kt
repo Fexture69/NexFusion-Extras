@@ -81,10 +81,31 @@ internal object WhatsAppSeparateGroups {
                             if (!enabled || commDrawableId <= 0) return
                             val menu = param.result as? Menu ?: return
                             hookMenuAddOnce(menu.javaClass, commDrawableId)
-                            menu.findItem(GROUPS)?.setIcon(commDrawableId)
+                            menu.findItem(GROUPS)?.let { if (it.icon == null) it.setIcon(commDrawableId) }
                         }
                     })
                 }
+            }
+
+            val bottomNavId = appContext.resources.getIdentifier("bottom_nav", "id", appContext.packageName)
+            if (bottomNavId > 0) {
+                XposedBridge.hookAllMethods(android.view.View::class.java, "onAttachedToWindow", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        if (!enabled) return
+                        val bar = param.thisObject as? ViewGroup ?: return
+                        if (bar.id != bottomNavId) return
+                        bar.post { ensureGroupTabIcon(bar) }
+                        val tagKey = 0x4E465347 // 'NFSG'
+                        if (bar.getTag(tagKey) == null) {
+                            bar.setTag(tagKey, true)
+                            bar.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                                if (enabled && v is ViewGroup) {
+                                    ensureGroupTabIcon(v)
+                                }
+                            }
+                        }
+                    }
+                })
             }
 
             // 2. Tab list order: insert GROUPS (500) right after CHATS

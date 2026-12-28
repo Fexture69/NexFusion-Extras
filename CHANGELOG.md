@@ -4,6 +4,13 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.74
+
+- **WhatsApp**
+  - Fix the **Groups** tab icon not appearing in Default theme (visible across Default and all custom themes)
+  - Disable navigation bar swipe and tap haptic vibration by default
+  - Keep **Online** (green) and **Last seen** (yellow) colors consistent across all theme presets
+
 ## 1.0.73
 
 - **Google Play Store**

@@ -25,8 +25,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.a092devs.nexfusion.extras"
-        versionCode = 72
-        versionName = "1.0.73"
+        versionCode = 73
+        versionName = "1.0.74"
         buildConfigField("String", "PATCH_VERSION", "\"1.0.03\"")
     }
 

@@ -3279,7 +3279,7 @@ private object WhatsAppBootstrap {
         if (!TextUtils.isEmpty(status)) {
             tv.visibility = View.VISIBLE
             tv.text = status
-            tv.setTextColor(if (isOnline) Color.parseColor("#25D366") else 0xFFCAC100.toInt())
+            tv.setTextColor(if (isOnline) 0xFF26D367.toInt() else 0xFFCAC100.toInt())
         } else {
             tv.text = ""
             tv.visibility = View.GONE
@@ -6496,7 +6496,7 @@ internal object WhatsAppEnhancedHooks {
                 tag = TAG_ONLINE_DOT
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(0xFF25D366.toInt())
+                    setColor(0xFF26D367.toInt())
                     setStroke((1.8f * d).toInt().coerceAtLeast(1), 0xFF0B141A.toInt())
                 }
                 elevation = 4f * d

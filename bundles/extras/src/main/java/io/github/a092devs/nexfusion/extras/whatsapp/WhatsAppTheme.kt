@@ -140,7 +140,7 @@ internal object WhatsAppThemeState {
     @Volatile var floatingTextSizeSp = 0 // 0 = WhatsApp default
     @Volatile var floatingShadow = true
     @Volatile var floatingIconsOnly = false
-    @Volatile var floatingHaptics = true
+    @Volatile var floatingHaptics = false
     @Volatile var themePreset = "default"
     @Volatile var glassNavigation = false
     @Volatile var amoledDark = false
@@ -202,7 +202,7 @@ internal object WhatsAppThemeState {
         floatingTextSizeSp = sp.getInt(KEY_FLOATING_TEXT_SIZE, 0).let { if (it == 0) 0 else it.coerceIn(9, 15) }
         floatingShadow = sp.getBoolean(KEY_FLOATING_SHADOW, true)
         floatingIconsOnly = sp.getBoolean(KEY_FLOATING_ICONS_ONLY, false)
-        floatingHaptics = sp.getBoolean(KEY_FLOATING_HAPTICS, true)
+        floatingHaptics = sp.getBoolean(KEY_FLOATING_HAPTICS, false)
         themePreset = sp.getString(KEY_THEME_PRESET, "default") ?: "default"
         glassNavigation = sp.getBoolean(KEY_GLASS_NAV, false)
         amoledDark = sp.getBoolean(KEY_AMOLED_DARK, false)
@@ -372,7 +372,7 @@ internal object WhatsAppThemeState {
         if (obj.has(KEY_FLOATING_TEXT_SIZE)) ed.putInt(KEY_FLOATING_TEXT_SIZE, obj.optInt(KEY_FLOATING_TEXT_SIZE, 0).let { if (it <= 0) 0 else it.coerceIn(9, 15) })
         if (obj.has(KEY_FLOATING_SHADOW)) ed.putBoolean(KEY_FLOATING_SHADOW, obj.optBoolean(KEY_FLOATING_SHADOW, true))
         if (obj.has(KEY_FLOATING_ICONS_ONLY)) ed.putBoolean(KEY_FLOATING_ICONS_ONLY, obj.optBoolean(KEY_FLOATING_ICONS_ONLY, false))
-        if (obj.has(KEY_FLOATING_HAPTICS)) ed.putBoolean(KEY_FLOATING_HAPTICS, obj.optBoolean(KEY_FLOATING_HAPTICS, true))
+        if (obj.has(KEY_FLOATING_HAPTICS)) ed.putBoolean(KEY_FLOATING_HAPTICS, obj.optBoolean(KEY_FLOATING_HAPTICS, false))
         if (obj.has(KEY_THEME_PRESET)) ed.putString(KEY_THEME_PRESET, obj.optString(KEY_THEME_PRESET, "custom"))
         if (obj.has(KEY_GLASS_NAV)) ed.putBoolean(KEY_GLASS_NAV, obj.optBoolean(KEY_GLASS_NAV, false))
         if (obj.has(KEY_AMOLED_DARK)) ed.putBoolean(KEY_AMOLED_DARK, obj.optBoolean(KEY_AMOLED_DARK, false))
