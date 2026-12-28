@@ -4,6 +4,11 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.73
+
+- **Google Play Store**
+  - Reduce unnecessary global `TextView.setText` and `View.setVisibility` hooks in Account Menu filtering for better stability and performance
+
 ## 1.0.72
 
 - **WhatsApp**

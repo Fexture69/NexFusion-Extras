@@ -79,42 +79,41 @@ object AccountMenuFilter {
                 }
                 installHeaderCards(classLoader, cards, settingsProvider) { hiddenIcons }
             } || installed
-        installed =
-            installFeature("notification badge") {
-                val constructor =
-                    requireNotNull(targets.notificationTopBarConstructor) {
-                        "notification top bar constructor unresolved"
-                    }.resolve(classLoader)
-                val badgeType =
-                    requireNotNull(targets.notificationBadgeTypeName) {
-                        "notification badge type unresolved"
-                    }
-                val badgeIndex =
-                    requireNotNull(
-                        constructor.parameterTypes.indices.singleOrNull { index ->
-                            constructor.parameterTypes[index].name == badgeType
-                        },
+        if (settingsProvider().isOn(FilterSwitch.SUPPRESS_NOTIFICATION_BADGE)) {
+            installed =
+                installFeature("notification badge") {
+                    val constructor =
+                        requireNotNull(targets.notificationTopBarConstructor) {
+                            "notification top bar constructor unresolved"
+                        }.resolve(classLoader)
+                    val badgeType =
+                        requireNotNull(targets.notificationBadgeTypeName) {
+                            "notification badge type unresolved"
+                        }
+                    require(
+                        constructor.parameterTypes.count { it.name == badgeType } == 1,
                     ) { "notification badge parameter missing or ambiguous" }
-                // Never null out param.args[badgeIndex] inside notificationTopBarConstructor:
-                // Play Store 55.x dereferences that badge object on account switch / swipe-down
-                // (causing NPEs in cpkb.ob() / azde.b()). Instead, hide badge views safely in UI.
-                XposedBridge.hookAllMethods(
-                    View::class.java,
-                    "setVisibility",
-                    object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            runCatching {
-                                if (!settingsProvider().isOn(FilterSwitch.SUPPRESS_NOTIFICATION_BADGE)) return
-                                val v = param.thisObject as? View ?: return
-                                val vis = param.args.getOrNull(0) as? Int ?: return
-                                if (vis == View.VISIBLE && isOneGoogleBadgeView(v)) {
-                                    param.args[0] = View.GONE
+                    // Never null out param.args[badgeIndex] inside notificationTopBarConstructor:
+                    // Play Store 55.x dereferences that badge object on account switch / swipe-down
+                    // (causing NPEs in cpkb.ob() / azde.b()). Instead, hide badge views safely in UI.
+                    XposedBridge.hookAllMethods(
+                        View::class.java,
+                        "setVisibility",
+                        object : XC_MethodHook() {
+                            override fun beforeHookedMethod(param: MethodHookParam) {
+                                runCatching {
+                                    if (!settingsProvider().isOn(FilterSwitch.SUPPRESS_NOTIFICATION_BADGE)) return
+                                    val v = param.thisObject as? View ?: return
+                                    val vis = param.args.getOrNull(0) as? Int ?: return
+                                    if (vis == View.VISIBLE && isOneGoogleBadgeView(v)) {
+                                        param.args[0] = View.GONE
+                                    }
                                 }
                             }
-                        }
-                    },
-                )
-            } || installed
+                        },
+                    )
+                } || installed
+        }
         if (targets.actionRoleField == null || targets.labeledActions == null) {
             installed =
                 installFeature("Bento account menu fallback") {
@@ -362,16 +361,6 @@ object AccountMenuFilter {
             }
         }
 
-        XposedBridge.hookAllMethods(
-            TextView::class.java,
-            "setText",
-            object : XC_MethodHook() {
-                override fun afterHookedMethod(param: MethodHookParam) {
-                    val tv = param.thisObject as? TextView ?: return
-                    checkAndCollapse(tv)
-                }
-            },
-        )
         XposedBridge.hookAllMethods(
             TextView::class.java,
             "onAttachedToWindow",
