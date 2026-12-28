@@ -1484,6 +1484,17 @@ internal class WhatsAppEditHistoryStore(context: android.content.Context) :
         }
     }
 
+    fun hasHistory(msgKey: String): Boolean {
+        if (msgKey.isBlank()) return false
+        val canonical = resolveCanonicalKey(msgKey)
+        return runCatching {
+            readableDatabase.rawQuery(
+                "SELECT 1 FROM edits WHERE msg_key = ? LIMIT 1",
+                arrayOf(canonical),
+            ).use { it.moveToFirst() }
+        }.getOrDefault(false)
+    }
+
     fun getHistory(msgKey: String): List<Pair<String, Long>> {
         if (msgKey.isBlank()) return emptyList()
         val canonical = resolveCanonicalKey(msgKey)
@@ -1503,8 +1514,9 @@ internal class WhatsAppEditHistoryStore(context: android.content.Context) :
 
     companion object {
         private fun buildDiffSpannable(oldText: String, newText: String, dark: Boolean): CharSequence {
-            val oldTokens = Regex("\\S+|\\s+").findAll(oldText).map { it.value }.toList()
-            val newTokens = Regex("\\S+|\\s+").findAll(newText).map { it.value }.toList()
+            val tokenRegex = Regex("[\\p{L}\\p{N}_]+|\\s+|[^\\p{L}\\p{N}_\\s]")
+            val oldTokens = tokenRegex.findAll(oldText).map { it.value }.toList()
+            val newTokens = tokenRegex.findAll(newText).map { it.value }.toList()
             if (oldTokens.size * newTokens.size > 4000) return newText
 
             val n = oldTokens.size
@@ -1577,7 +1589,7 @@ internal class WhatsAppEditHistoryStore(context: android.content.Context) :
             runCatching {
                 showEditHistoryDialogInternal(hostCtx, versions, currentText)
             }.onFailure {
-                val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault())
+                val fmt = java.text.SimpleDateFormat("MMM d, h:mm:ss a", java.util.Locale.getDefault())
                 val body = if (versions.isEmpty()) {
                     currentText ?: "No previous versions recorded for this message yet."
                 } else {
@@ -1670,7 +1682,7 @@ internal class WhatsAppEditHistoryStore(context: android.content.Context) :
             val container = android.widget.LinearLayout(context).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
             }
-            val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault())
+            val fmt = java.text.SimpleDateFormat("MMM d, h:mm:ss a", java.util.Locale.getDefault())
 
             fun renderCards() {
                 container.removeAllViews()
@@ -1698,7 +1710,7 @@ internal class WhatsAppEditHistoryStore(context: android.content.Context) :
                     }
                     val badge = when {
                         idx == 0 -> "Latest"
-                        idx == list.lastIndex -> "Earlier"
+                        idx == list.lastIndex -> "Original"
                         else -> "Version ${list.size - idx}"
                     }
                     card.addView(android.widget.TextView(context).apply {

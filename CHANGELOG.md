@@ -4,6 +4,16 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.71
+
+- **WhatsApp**
+  - Fix **Jump to first message** to jump directly to the oldest message in the chat
+  - Fix **Message read toast** detection and batch multiple simultaneous readers
+  - Batch multiple simultaneous **Online** toast notifications into a single toast
+  - Fix **Edit History** recording false edits on quoted replies or stamping the current time when viewing older messages, and include seconds in timestamps
+- **Telegram**
+  - Add the **Changes: ON / OFF** toggle to Edit History and include seconds in timestamps
+
 ## 1.0.70
 
 - **Crunchyroll**

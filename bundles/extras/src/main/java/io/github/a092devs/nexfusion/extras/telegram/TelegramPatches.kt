@@ -357,8 +357,9 @@ private object TelegramBootstrap {
         baseTextColor: Int,
         darkBg: Boolean,
     ): CharSequence {
-        val a = Regex("""\S+|\s+""").findAll(oldText).map { it.value }.toList()
-        val b = Regex("""\S+|\s+""").findAll(newText).map { it.value }.toList()
+        val tokenRegex = Regex("""[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]""")
+        val a = tokenRegex.findAll(oldText).map { it.value }.toList()
+        val b = tokenRegex.findAll(newText).map { it.value }.toList()
         val n = a.size
         val m = b.size
         // Guard against huge messages slowing down UI thread.
@@ -421,7 +422,7 @@ private object TelegramBootstrap {
         sampleBgColor: Int? = null,
     ) {
         if (history.size < 2) return
-        val df = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault())
+        val df = java.text.SimpleDateFormat("MMM d, h:mm:ss a", java.util.Locale.getDefault())
         mainHandler.post {
             runCatching {
                 val isNight = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -459,13 +460,39 @@ private object TelegramBootstrap {
                     }
                 }
 
+                val headerRow = android.widget.LinearLayout(context).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                }
                 val titleTv = android.widget.TextView(context).apply {
-                    text = "Edit history"
+                    text = "Edit History"
                     setTextColor(textColor)
                     textSize = 18f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        0,
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f,
+                    )
                 }
-                root.addView(titleTv)
+                var showDiff = true
+                val diffPill = android.widget.TextView(context).apply {
+                    textSize = 12f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
+                }
+                fun updateDiffPill() {
+                    diffPill.text = if (showDiff) "Changes: ON" else "Changes: OFF"
+                    diffPill.setTextColor(if (showDiff) android.graphics.Color.WHITE else subTextColor)
+                    diffPill.background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(if (showDiff) accentColor else cardColor)
+                        cornerRadius = dp(14f).toFloat()
+                    }
+                }
+                updateDiffPill()
+                headerRow.addView(titleTv)
+                headerRow.addView(diffPill)
+                root.addView(headerRow)
 
                 val subtitleTv = android.widget.TextView(context).apply {
                     text = "${history.size} versions"
@@ -483,66 +510,67 @@ private object TelegramBootstrap {
                 }
 
                 val reversed = history.asReversed()
-                reversed.forEachIndexed { idx, (ts, msgText) ->
-                    val label = when (idx) {
-                        0 -> "Current"
-                        reversed.lastIndex -> "Original"
-                        else -> "Edit ${reversed.size - 1 - idx}"
-                    }
-                    val card = android.widget.LinearLayout(context).apply {
-                        orientation = android.widget.LinearLayout.VERTICAL
-                        setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
-                        background = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(cardColor)
-                            cornerRadius = dp(12f).toFloat()
+                fun renderCards() {
+                    listCol.removeAllViews()
+                    reversed.forEachIndexed { idx, (ts, msgText) ->
+                        val label = when {
+                            idx == 0 -> "Latest"
+                            idx == reversed.lastIndex -> "Original"
+                            else -> "Version ${reversed.size - idx}"
                         }
-                        layoutParams = android.widget.LinearLayout.LayoutParams(
-                            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                        ).apply {
-                            bottomMargin = if (idx != reversed.lastIndex) dp(8f) else 0
+                        val card = android.widget.LinearLayout(context).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(cardColor)
+                                cornerRadius = dp(12f).toFloat()
+                            }
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                            ).apply {
+                                bottomMargin = if (idx != reversed.lastIndex) dp(8f) else 0
+                            }
                         }
-                    }
 
-                    val header = android.widget.LinearLayout(context).apply {
-                        orientation = android.widget.LinearLayout.HORIZONTAL
-                        gravity = android.view.Gravity.CENTER_VERTICAL
-                    }
-                    val badge = android.widget.TextView(context).apply {
-                        this.text = label
-                        setTextColor(if (idx == 0) accentColor else subTextColor)
-                        textSize = 12f
-                        setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    }
-                    header.addView(
-                        badge,
-                        android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-                    )
-                    if (ts > 0L) {
-                        val timeTv = android.widget.TextView(context).apply {
-                            this.text = df.format(java.util.Date(ts))
-                            setTextColor(subTextColor)
+                        val header = android.widget.LinearLayout(context).apply {
+                            orientation = android.widget.LinearLayout.HORIZONTAL
+                            gravity = android.view.Gravity.CENTER_VERTICAL
+                        }
+                        val badge = android.widget.TextView(context).apply {
+                            this.text = if (ts > 0L) "$label • ${df.format(java.util.Date(ts))}" else label
+                            setTextColor(if (idx == 0) accentColor else subTextColor)
                             textSize = 11.5f
+                            setTypeface(typeface, if (idx == 0) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
                         }
-                        header.addView(timeTv)
-                    }
-                    card.addView(header)
+                        header.addView(
+                            badge,
+                            android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                        )
+                        card.addView(header)
 
-                    val msgTv = android.widget.TextView(context).apply {
-                        val prev = reversed.getOrNull(idx + 1)?.second
-                        this.text = if (prev != null) {
-                            buildWordDiffSpan(prev, msgText, textColor, darkBg)
-                        } else {
-                            msgText
+                        val msgTv = android.widget.TextView(context).apply {
+                            val prev = reversed.getOrNull(idx + 1)?.second
+                            this.text = if (showDiff && prev != null) {
+                                buildWordDiffSpan(prev, msgText, textColor, darkBg)
+                            } else {
+                                msgText
+                            }
+                            setTextColor(textColor)
+                            textSize = 14.5f
+                            setPadding(0, dp(4f), 0, 0)
+                            setTextIsSelectable(true)
                         }
-                        setTextColor(textColor)
-                        textSize = 14.5f
-                        setPadding(0, dp(4f), 0, 0)
-                        setTextIsSelectable(true)
+                        card.addView(msgTv)
+                        listCol.addView(card)
                     }
-                    card.addView(msgTv)
-                    listCol.addView(card)
                 }
+                diffPill.setOnClickListener {
+                    showDiff = !showDiff
+                    updateDiffPill()
+                    renderCards()
+                }
+                renderCards()
 
                 scroll.addView(listCol)
                 val maxH = (context.resources.displayMetrics.heightPixels * 0.55f).toInt()

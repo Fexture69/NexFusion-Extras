@@ -1339,14 +1339,31 @@ internal object WhatsAppConversationActions {
         val keyId = if (editLabel != null && rawKey.isNotBlank()) resolveOriginalMsgKey(item, rawKey) else rawKey
         val msgTvId = hostId(ctx, "message_text")
         val captionTvId = hostId(ctx, "caption")
-        val renderedMsgText = (if (msgTvId > 0) row.findViewById<TextView>(msgTvId)?.text?.toString()?.takeIf { it.isNotBlank() } else null)
-            ?: (if (captionTvId > 0) row.findViewById<TextView>(captionTvId)?.text?.toString()?.takeIf { it.isNotBlank() } else null)
-        val msgText = renderedMsgText ?: extractMsgText(item)
+        val quotedHolderId = hostId(ctx, "quoted_message_holder")
+        val quotedFrameId = hostId(ctx, "quoted_message_frame")
+        fun findNonQuotedText(id: Int): String? {
+            if (id <= 0) return null
+            val v = row.findViewById<View>(id) as? TextView ?: return null
+            var p: View? = v.parent as? View
+            while (p != null && p !== row) {
+                if (p.id == quotedHolderId || p.id == quotedFrameId) return null
+                p = p.parent as? View
+            }
+            return v.text?.toString()?.takeIf { it.isNotBlank() }
+        }
+        val msgText = extractMsgText(item)
+            ?: findNonQuotedText(msgTvId)
+            ?: findNonQuotedText(captionTvId)
 
         if (keyId.isNotBlank() && !msgText.isNullOrBlank() && !msgText.startsWith("/") && markSnapshotted(keyId, msgText)) {
             val st = editStore
             if (st != null) {
-                bgExecutor.execute { st.record(keyId, msgText, System.currentTimeMillis()) }
+                bgExecutor.execute {
+                    if (!st.hasHistory(keyId)) {
+                        val dbTs = queryMessageTimestamp(ctx, keyId) ?: System.currentTimeMillis()
+                        st.record(keyId, msgText, dbTs)
+                    }
+                }
             }
         }
 
@@ -1370,6 +1387,26 @@ internal object WhatsAppConversationActions {
                 WhatsAppEditHistoryStore.showEditHistoryDialog(ctxHost, history, cur)
             }
         }
+    }
+
+    private fun queryMessageTimestamp(context: Context, keyId: String): Long? {
+        if (keyId.isBlank()) return null
+        val dbFile = context.getDatabasePath("msgstore.db")
+        if (!dbFile.exists()) return null
+        return runCatching {
+            android.database.sqlite.SQLiteDatabase.openDatabase(
+                dbFile.absolutePath,
+                null,
+                android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+            ).use { db ->
+                db.rawQuery(
+                    "SELECT timestamp FROM message WHERE key_id = ? LIMIT 1",
+                    arrayOf(keyId),
+                ).use { cur ->
+                    if (cur.moveToFirst()) cur.getLong(0).takeIf { it > 0L } else null
+                }
+            }
+        }.getOrNull()
     }
 
     private fun rowKind(row: ViewGroup): Int {
@@ -1720,9 +1757,9 @@ private object WhatsAppBootstrap {
         ensureAntiBanHooked(patchExecutor, classLoader)
         ensurePlayStoreSpoofHooked(classLoader)
         ensureShowLastSeenHooked(patchExecutor, classLoader, appContext)
-        WhatsAppToastsAndStatusHooks.ensureToastOnlineHooked(appContext, classLoader)
-        WhatsAppToastsAndStatusHooks.ensureToastViewedStatusHooked(appContext, classLoader)
-        WhatsAppToastsAndStatusHooks.ensureToastViewedMessageHooked(appContext, classLoader)
+        WhatsAppToastsAndStatusHooks.ensureToastOnlineHooked(patchExecutor, appContext, classLoader)
+        WhatsAppToastsAndStatusHooks.ensureToastViewedStatusHooked(patchExecutor, appContext, classLoader)
+        WhatsAppToastsAndStatusHooks.ensureToastViewedMessageHooked(patchExecutor, appContext, classLoader)
         WhatsAppToastsAndStatusHooks.ensureVoiceNoteQualityHooked(appContext, classLoader)
         WhatsAppEnhancedHooks.ensureAudioSpeedHooked(appContext, classLoader)
         WhatsAppEnhancedHooks.ensureCustomTimeHooked(appContext, classLoader)
@@ -3884,9 +3921,7 @@ private object WhatsAppPrivacyExtraHooks {
                         val prev = lastToastPerJid[rawJid]
                         if (prev != null && now - prev < 15_000L) return
                         lastToastPerJid[rawJid] = now
-                        mainHandler.post {
-                            Toast.makeText(context, "$savedName is online", Toast.LENGTH_SHORT).show()
-                        }
+                        WhatsAppToastsAndStatusHooks.queueOnlineToast(context, savedName)
                     }
                 })
             }
@@ -4024,11 +4059,28 @@ private object WhatsAppChatExtraHooks {
                         val item = menu.add(0, 0x7F901003, 9997, "Jump to first message")
                         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
                         item.setOnMenuItemClickListener {
-                            val listView = findFirstListView(activity.window?.decorView)
-                            if (listView != null) {
-                                listView.setSelection(0)
+                            val jid = activity.intent?.getStringExtra("jid")
+                            val firstMsg = if (!jid.isNullOrBlank()) queryFirstMessageId(activity, jid) else null
+                            if (firstMsg != null) {
+                                val (rowId, sortId) = firstMsg
+                                val jumpIntent = Intent(activity, activity.javaClass).apply {
+                                    putExtra("jid", jid)
+                                    putExtra("row_id", rowId)
+                                    putExtra("sort_id", sortId)
+                                    putExtra("start_ref", rowId)
+                                    putExtra("start_sort_ref", sortId)
+                                }
+                                activity.finish()
+                                activity.startActivity(jumpIntent)
+                                @Suppress("DEPRECATION")
+                                activity.overridePendingTransition(0, 0)
                             } else {
-                                Toast.makeText(activity, "Scroll list not found", Toast.LENGTH_SHORT).show()
+                                val listView = findFirstListView(activity.window?.decorView)
+                                if (listView != null) {
+                                    listView.setSelection(0)
+                                } else {
+                                    Toast.makeText(activity, "Scroll list not found", Toast.LENGTH_SHORT).show()
+                                }
                             }
                             true
                         }
@@ -4036,6 +4088,46 @@ private object WhatsAppChatExtraHooks {
                 })
             }
         }.onFailure { PatcherLog.info(it) { "NexFusion WA: JumpFirstMessage hook failed" } }
+    }
+
+    private fun queryFirstMessageId(context: Context, rawJid: String): Pair<Long, Long>? {
+        val dbFile = context.getDatabasePath("msgstore.db")
+        if (!dbFile.exists()) return null
+        return runCatching {
+            android.database.sqlite.SQLiteDatabase.openDatabase(
+                dbFile.absolutePath,
+                null,
+                android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+            ).use { db ->
+                val sql = """
+                    WITH resolved(jid_row_id) AS (
+                        SELECT _id FROM jid WHERE raw_string = ?
+                        UNION
+                        SELECT jm.jid_row_id FROM jid_map jm
+                        INNER JOIN jid j ON j._id = jm.lid_row_id
+                        WHERE j.raw_string = ?
+                        UNION
+                        SELECT jm.lid_row_id FROM jid_map jm
+                        INNER JOIN jid j ON j._id = jm.jid_row_id
+                        WHERE j.raw_string = ?
+                    ), chat_target AS (
+                        SELECT _id FROM chat WHERE jid_row_id IN (SELECT jid_row_id FROM resolved)
+                    )
+                    SELECT m._id, m.sort_id
+                    FROM message m
+                    INNER JOIN chat_target c ON c._id = m.chat_row_id
+                    ORDER BY m.sort_id ASC, m._id ASC
+                    LIMIT 1
+                """.trimIndent()
+                db.rawQuery(sql, arrayOf(rawJid, rawJid, rawJid)).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getLong(0) to cursor.getLong(1)
+                    } else {
+                        null
+                    }
+                }
+            }
+        }.getOrNull()
     }
 
     private fun findFirstListView(root: View?): AbsListView? {
@@ -5472,6 +5564,54 @@ internal object WhatsAppToastsAndStatusHooks {
         }
     }
 
+    private class CoalescedToastBatcher(
+        private val singularSuffix: String,
+        private val pluralSuffix: String,
+        private val duration: Int,
+    ) {
+        private val pendingNames = linkedSetOf<String>()
+        private val flushRunnable = Runnable {
+            val names: List<String>
+            synchronized(pendingNames) {
+                if (pendingNames.isEmpty()) return@Runnable
+                names = pendingNames.toList()
+                pendingNames.clear()
+            }
+            val ctx = cachedToastContext ?: return@Runnable
+            val msg = when (names.size) {
+                1 -> "${names[0]} $singularSuffix"
+                2 -> "${names[0]} and ${names[1]} $pluralSuffix"
+                else -> {
+                    val extra = names.size - 2
+                    val word = if (extra == 1) "other" else "others"
+                    "${names[0]}, ${names[1]} and $extra $word $pluralSuffix"
+                }
+            }
+            showWhatsAppToast(ctx, msg, duration)
+        }
+
+        fun enqueue(context: Context, displayName: String) {
+            cachedToastContext = context.applicationContext ?: context
+            synchronized(pendingNames) {
+                pendingNames.add(displayName)
+            }
+            mainHandler.removeCallbacks(flushRunnable)
+            mainHandler.postDelayed(flushRunnable, 850L)
+        }
+    }
+
+    private val onlineBatcher = CoalescedToastBatcher("is online", "are online", Toast.LENGTH_SHORT)
+    private val readMessageBatcher = CoalescedToastBatcher("read your message", "read your message", Toast.LENGTH_SHORT)
+
+    @Volatile
+    private var cachedToastContext: Context? = null
+
+    fun queueOnlineToast(context: Context, displayName: String) =
+        onlineBatcher.enqueue(context, displayName)
+
+    fun queueReadMessageToast(context: Context, displayName: String) =
+        readMessageBatcher.enqueue(context, displayName)
+
     fun showWhatsAppToast(context: Context, text: String, duration: Int) {
         mainHandler.post {
             val density = context.resources.displayMetrics.density
@@ -5503,28 +5643,24 @@ internal object WhatsAppToastsAndStatusHooks {
         }
     }
 
-    fun ensureToastOnlineHooked(appContext: Context, classLoader: ClassLoader) {
+    fun ensureToastOnlineHooked(patchExecutor: PatchExecutor, appContext: Context, classLoader: ClassLoader) {
         if (!toastOnlineHooked.compareAndSet(false, true)) return
-        val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
-            runCatching {
-                val methods = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    (
-                        bridge.findMethod {
-                            matcher { usingStrings("MessageHandler/handleConnectionThreadReady connectionready") }
-                        } + bridge.findMethod {
-                            matcher { usingStrings("app/xmpp/recv/handle_available") }
-                        }
-                        ).distinctBy { "${it.className}#${it.methodName}#${it.paramTypeNames}" }
-                        .mapNotNull { runCatching { it.getMethodInstance(classLoader) }.getOrNull() }
-                }
+        runCatching {
+            val methods = listOfNotNull(
+                patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_online_conn_ready") {
+                    findMethod { matcher { usingStrings("MessageHandler/handleConnectionThreadReady connectionready") } }.firstOrNull()
+                }?.getMethodInstance(classLoader),
+                patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_online_recv_avail") {
+                    findMethod { matcher { usingStrings("app/xmpp/recv/handle_available") } }.firstOrNull()
+                }?.getMethodInstance(classLoader),
+            ).distinctBy { "${it.declaringClass.name}#${it.name}#${it.parameterTypes.joinToString()}" }
 
-                if (methods.isEmpty()) {
-                    android.util.Log.w("NexFusion", "WhatsApp ToastOnline: no matching methods found")
-                    return@execute
-                }
+            if (methods.isEmpty()) {
+                android.util.Log.w("NexFusion", "WhatsApp ToastOnline: no matching methods found")
+                return
+            }
 
-                for (method in methods) {
+            for (method in methods) {
                     android.util.Log.i("NexFusion", "WhatsApp ToastOnline hooked -> ${method.declaringClass.name}#${method.name}")
                     XposedBridge.hookMethod(method, object : XC_MethodHook() {
                         override fun beforeHookedMethod(param: MethodHookParam) {
@@ -5563,31 +5699,28 @@ internal object WhatsAppToastsAndStatusHooks {
                             if (prev != null && now - prev < 8_000L) return
                             lastOnlineToastAt[rawJid] = now
 
-                            showWhatsAppToast(appContext, "$savedName is online", Toast.LENGTH_SHORT)
+                            queueOnlineToast(appContext, savedName)
                         }
                     })
                 }
-            }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastOnline hook skipped", it) }
-        }
+        }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastOnline hook skipped", it) }
     }
 
-    fun ensureToastViewedStatusHooked(appContext: Context, classLoader: ClassLoader) {
+    fun ensureToastViewedStatusHooked(patchExecutor: PatchExecutor, appContext: Context, classLoader: ClassLoader) {
         if (!toastViewedStatusHooked.compareAndSet(false, true)) return
-        val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
-            runCatching {
-                val method = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    bridge.findMethod {
-                        matcher { usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus") }
-                    }.firstOrNull()?.getMethodInstance(classLoader)
-                }
-                if (method == null) {
-                    android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus: no matching method found")
-                    return@execute
-                }
+        runCatching {
+            val method = patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_status_seen_receipt") {
+                findMethod {
+                    matcher { usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus") }
+                }.firstOrNull()
+            }?.getMethodInstance(classLoader)
+            if (method == null) {
+                android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus: no matching method found")
+                return
+            }
 
-                android.util.Log.i("NexFusion", "WhatsApp ToastViewedStatus hooked -> ${method.declaringClass.name}#${method.name}")
-                XposedBridge.hookMethod(method, object : XC_MethodHook() {
+            android.util.Log.i("NexFusion", "WhatsApp ToastViewedStatus hooked -> ${method.declaringClass.name}#${method.name}")
+            XposedBridge.hookMethod(method, object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         if (!WhatsAppFeatureFlags.toastViewedStatus) return
                         var hasReadType = false
@@ -5636,42 +5769,45 @@ internal object WhatsAppToastsAndStatusHooks {
                         showWhatsAppToast(appContext, "$name viewed your status", Toast.LENGTH_LONG)
                     }
                 })
-            }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus hook skipped", it) }
-        }
+        }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastViewedStatus hook skipped", it) }
     }
 
-    fun ensureToastViewedMessageHooked(appContext: Context, classLoader: ClassLoader) {
+    fun ensureToastViewedMessageHooked(patchExecutor: PatchExecutor, appContext: Context, classLoader: ClassLoader) {
         if (!toastViewedMessageHooked.compareAndSet(false, true)) return
-        val apkPath = appContext.applicationInfo?.sourceDir ?: return
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
-            runCatching {
-                val methods = org.luckypray.dexkit.DexKitBridge.create(apkPath).use { bridge ->
-                    (
-                        bridge.findMethod {
-                            matcher {
-                                usingStrings("upsertUserReceiptForMessage/INSERT_RECEIPT_USER")
-                                paramCount(1)
-                            }
-                        } + bridge.findMethod {
-                            matcher {
-                                usingStrings("INSERT_RECEIPT_USER")
-                                paramCount(1)
-                            }
-                        } + bridge.findMethod {
-                            matcher {
-                                usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus")
-                            }
-                        } + bridge.findMethod {
-                            matcher { usingStrings("ReceiptStore/insertOrUpdateSeenReceipt") }
+        runCatching {
+            val methods = listOfNotNull(
+                patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_msg_insert_receipt") {
+                    findMethod {
+                        matcher {
+                            usingStrings("upsertUserReceiptForMessage/INSERT_RECEIPT_USER")
+                            paramCount(1)
                         }
-                        ).distinctBy { "${it.className}#${it.methodName}#${it.paramTypeNames}" }
-                        .mapNotNull { runCatching { it.getMethodInstance(classLoader) }.getOrNull() }
-                }
+                    }.firstOrNull()
+                }?.getMethodInstance(classLoader),
+                patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_msg_insert_receipt_alt") {
+                    findMethod {
+                        matcher {
+                            usingStrings("INSERT_RECEIPT_USER")
+                            paramCount(1)
+                        }
+                    }.firstOrNull()
+                }?.getMethodInstance(classLoader),
+                patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_msg_seen_receipt") {
+                    findMethod {
+                        matcher { usingStrings("ReceiptStore/insertOrUpdateSeenReceipt") }
+                    }.firstOrNull()
+                }?.getMethodInstance(classLoader),
+                patchExecutor.dexkit.getMethodDirectOrNull("wa_toast_status_seen_receipt") {
+                    findMethod {
+                        matcher { usingStrings("StatusReceiptStore/insertOrUpdateSeenReceiptForStatus") }
+                    }.firstOrNull()
+                }?.getMethodInstance(classLoader),
+            ).distinctBy { "${it.declaringClass.name}#${it.name}#${it.parameterTypes.joinToString()}" }
 
-                if (methods.isEmpty()) {
-                    PatcherLog.info { "WhatsApp ToastViewedMessage: no matching methods found" }
-                    return@execute
-                }
+            if (methods.isEmpty()) {
+                android.util.Log.w("NexFusion", "WhatsApp ToastViewedMessage: no matching methods found")
+                return
+            }
 
                 fun normalizeUserJid(raw: String): String {
                     val atIdx = raw.indexOf('@')
@@ -5680,28 +5816,25 @@ internal object WhatsAppToastsAndStatusHooks {
                     return "$local${raw.substring(atIdx)}"
                 }
 
-                fun extractReceiptInfo(root: Any?, depth: Int = 2): Triple<Boolean, Boolean, String?> {
-                    if (root == null) return Triple(false, false, null)
-                    if (root is Int) return Triple(root == 13, false, null)
+                fun extractReceiptDetails(root: Any?, depth: Int = 2): Triple<Boolean, Long, String?> {
+                    if (root == null) return Triple(false, -1L, null)
+                    if (root is Int) return Triple(root == 13, -1L, null)
+                    if (root is Long) return Triple(false, if (root > 0L) root else -1L, null)
                     if (root is String) {
-                        if (root.contains("status@broadcast")) return Triple(false, true, null)
                         if (root.contains("@") && !root.endsWith("@g.us") && !root.contains("broadcast")) {
-                            return Triple(false, false, normalizeUserJid(root))
+                            return Triple(false, -1L, normalizeUserJid(root))
                         }
-                        return Triple(false, false, null)
+                        return Triple(false, -1L, null)
                     }
                     if (root.javaClass.name.contains("Jid", ignoreCase = true)) {
                         val raw = extractRawJid(root)
-                        if (!raw.isNullOrBlank()) {
-                            if (raw.contains("status@broadcast")) return Triple(false, true, null)
-                            if (!raw.endsWith("@g.us") && !raw.contains("broadcast")) {
-                                return Triple(false, false, normalizeUserJid(raw))
-                            }
+                        if (!raw.isNullOrBlank() && !raw.endsWith("@g.us") && !raw.contains("broadcast")) {
+                            return Triple(false, -1L, normalizeUserJid(raw))
                         }
-                        return Triple(false, false, null)
+                        return Triple(false, -1L, null)
                     }
                     var hasRead = false
-                    var isStatus = false
+                    var rowId = -1L
                     var userJid: String? = null
                     var fallbackJid: String? = null
                     var cls: Class<*>? = root.javaClass
@@ -5711,12 +5844,15 @@ internal object WhatsAppToastsAndStatusHooks {
                             if (f.type == Int::class.javaPrimitiveType || f.type == Integer::class.java) {
                                 val v = runCatching { f.isAccessible = true; (f.get(root) as? Number)?.toInt() }.getOrNull()
                                 if (v == 13) hasRead = true
+                            } else if (rowId <= 0L && (f.type == Long::class.javaPrimitiveType || f.type == java.lang.Long::class.java)) {
+                                val v = runCatching { f.isAccessible = true; (f.get(root) as? Number)?.toLong() }.getOrNull()
+                                if (v != null && v in 1L..999_999_999_999L && !f.name.contains("time", ignoreCase = true)) {
+                                    rowId = v
+                                }
                             } else if (f.type.name.contains("Jid", ignoreCase = true)) {
                                 val jidObj = runCatching { f.isAccessible = true; f.get(root) }.getOrNull() ?: continue
                                 val raw = extractRawJid(jidObj) ?: continue
-                                if (raw.contains("status@broadcast")) {
-                                    isStatus = true
-                                } else if (!raw.endsWith("@g.us") && !raw.contains("broadcast")) {
+                                if (!raw.endsWith("@g.us") && !raw.contains("broadcast")) {
                                     val norm = normalizeUserJid(raw)
                                     if (f.type.name.endsWith("UserJid")) {
                                         if (userJid == null) userJid = norm
@@ -5726,22 +5862,47 @@ internal object WhatsAppToastsAndStatusHooks {
                                 }
                             } else if (depth > 0 && !f.type.isPrimitive && !f.type.name.startsWith("java.") && !f.type.name.startsWith("android.")) {
                                 val nested = runCatching { f.isAccessible = true; f.get(root) }.getOrNull() ?: continue
-                                val (nh, ns, nj) = extractReceiptInfo(nested, depth - 1)
+                                val (nh, nr, nj) = extractReceiptDetails(nested, depth - 1)
                                 if (nh) hasRead = true
-                                if (ns) isStatus = true
+                                if (rowId <= 0L && nr > 0L) rowId = nr
                                 if (userJid == null && nj != null) userJid = nj
                             }
                         }
                         cls = cls.superclass
                     }
-                    return Triple(hasRead, isStatus, userJid ?: fallbackJid)
+                    return Triple(hasRead, rowId, userJid ?: fallbackJid)
+                }
+
+                val receiptBgExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+                fun queryReceiptKind(rowId: Long): String? {
+                    if (rowId <= 0L) return "msg"
+                    val dbFile = appContext.getDatabasePath("msgstore.db")
+                    if (!dbFile.exists()) return "msg"
+                    return runCatching {
+                        android.database.sqlite.SQLiteDatabase.openDatabase(
+                            dbFile.absolutePath,
+                            null,
+                            android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+                        ).use { db ->
+                            db.rawQuery(
+                                "SELECT m.from_me, m.participant_hash, c.subject FROM message m LEFT JOIN chat c ON m.chat_row_id = c._id WHERE m._id = ? LIMIT 1",
+                                arrayOf(rowId.toString()),
+                            ).use { cur ->
+                                if (!cur.moveToFirst()) return@use "msg"
+                                if (cur.getInt(0) != 1) return@use null
+                                if (!cur.isNull(1)) return@use "status"
+                                if (!cur.isNull(2)) return@use "group"
+                                "msg"
+                            }
+                        }
+                    }.getOrNull() ?: "msg"
                 }
 
                 for (method in methods) {
-                    PatcherLog.info { "WhatsApp ToastViewedMessage hooked -> ${method.declaringClass.name}#${method.name}" }
+                    android.util.Log.i("NexFusion", "WhatsApp ToastViewedMessage hooked -> ${method.declaringClass.name}#${method.name}")
                     XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            if (param.hasThrowable()) return
+                        override fun beforeHookedMethod(param: MethodHookParam) {
                             if (!WhatsAppFeatureFlags.toastViewedMessage && !WhatsAppFeatureFlags.toastViewedStatus) return
                             val first = param.args.firstOrNull()
                             val candidates: List<Any?> = when {
@@ -5752,39 +5913,125 @@ internal object WhatsAppToastsAndStatusHooks {
                             for (entry in candidates) {
                                 if (entry == null) continue
                                 var hasReadType = false
-                                var isStatusReceipt = false
+                                var rowId = -1L
                                 var userJid: String? = null
                                 val subItems = if (entry is Array<*>) entry.toList() else listOf(entry)
                                 for (sub in subItems) {
                                     if (sub == null) continue
-                                    val (hr, isSt, uj) = extractReceiptInfo(sub, 2)
+                                    val (hr, nr, uj) = extractReceiptDetails(sub, 2)
                                     if (hr) hasReadType = true
-                                    if (isSt) isStatusReceipt = true
+                                    if (rowId <= 0L && nr > 0L) rowId = nr
                                     if (userJid == null && uj != null) userJid = uj
                                 }
                                 if (!hasReadType || userJid.isNullOrBlank()) continue
+                                val targetJid = userJid
+                                val targetRowId = rowId
 
-                                val savedName = resolveSavedContactName(appContext, userJid) ?: continue
-                                val now = System.currentTimeMillis()
-                                if (isStatusReceipt) {
-                                    if (!WhatsAppFeatureFlags.toastViewedStatus) continue
-                                    val prev = lastStatusSeenToastAt[userJid]
-                                    if (prev != null && now - prev < 2_500L) continue
-                                    lastStatusSeenToastAt[userJid] = now
-                                    showWhatsAppToast(appContext, "$savedName viewed your status", Toast.LENGTH_LONG)
-                                } else {
-                                    if (!WhatsAppFeatureFlags.toastViewedMessage) continue
-                                    val prev = lastMsgSeenToastAt[userJid]
-                                    if (prev != null && now - prev < 3_000L) continue
-                                    lastMsgSeenToastAt[userJid] = now
-                                    showWhatsAppToast(appContext, "$savedName read your message", Toast.LENGTH_SHORT)
+                                receiptBgExecutor.execute {
+                                    val kind = queryReceiptKind(targetRowId) ?: return@execute
+                                    val displayName = resolveSavedContactName(appContext, targetJid)
+                                        ?: (if (targetJid.endsWith("@s.whatsapp.net")) "+${targetJid.substringBefore("@").substringBefore(":")}" else null)
+                                        ?: return@execute
+                                    val now = System.currentTimeMillis()
+                                    if (kind == "status") {
+                                        if (!WhatsAppFeatureFlags.toastViewedStatus) return@execute
+                                        val prev = lastStatusSeenToastAt[targetJid]
+                                        if (prev != null && now - prev < 2_500L) return@execute
+                                        lastStatusSeenToastAt[targetJid] = now
+                                        showWhatsAppToast(appContext, "$displayName viewed your status", Toast.LENGTH_LONG)
+                                    } else {
+                                        if (!WhatsAppFeatureFlags.toastViewedMessage) return@execute
+                                        val prev = lastMsgSeenToastAt[targetJid]
+                                        if (prev != null && now - prev < 3_000L) return@execute
+                                        lastMsgSeenToastAt[targetJid] = now
+                                        queueReadMessageToast(appContext, displayName)
+                                    }
                                 }
                             }
                         }
                     })
+            }
+
+            // Also observe SQLite writes to `message` (status = 13 in 1:1 chats) and `receipt_user` (read_timestamp > 0)
+            // so read receipts are caught reliably across all WhatsApp builds without relying on obfuscated callers.
+            val emitReadToast: (String, String) -> Unit = { kind, targetJid ->
+                val displayName = resolveSavedContactName(appContext, targetJid)
+                    ?: (if (targetJid.endsWith("@s.whatsapp.net")) "+${targetJid.substringBefore("@").substringBefore(":")}" else null)
+                if (displayName != null) {
+                    val now = System.currentTimeMillis()
+                    if (kind == "status") {
+                        if (WhatsAppFeatureFlags.toastViewedStatus) {
+                            val prev = lastStatusSeenToastAt[targetJid]
+                            if (prev == null || now - prev >= 2_500L) {
+                                lastStatusSeenToastAt[targetJid] = now
+                                showWhatsAppToast(appContext, "$displayName viewed your status", Toast.LENGTH_LONG)
+                            }
+                        }
+                    } else if (WhatsAppFeatureFlags.toastViewedMessage) {
+                        val prev = lastMsgSeenToastAt[targetJid]
+                        if (prev == null || now - prev >= 3_000L) {
+                            lastMsgSeenToastAt[targetJid] = now
+                            queueReadMessageToast(appContext, displayName)
+                        }
+                    }
                 }
-            }.onFailure { PatcherLog.error(it) { "WhatsApp ToastViewedMessage hook skipped" } }
-        }
+            }
+
+            val sqliteReadHook = object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.hasThrowable()) return
+                    if (!WhatsAppFeatureFlags.toastViewedMessage && !WhatsAppFeatureFlags.toastViewedStatus) return
+                    val db = param.thisObject as? android.database.sqlite.SQLiteDatabase ?: return
+                    val table = param.args.getOrNull(0) as? String ?: return
+                    val values = param.args.firstOrNull { it is android.content.ContentValues } as? android.content.ContentValues ?: return
+
+                    if (table == "message") {
+                        val status = values.getAsInteger("status") ?: return
+                        if (status != 13) return
+                        val whereClause = param.args.getOrNull(2) as? String ?: return
+                        val whereArgs = param.args.getOrNull(3) as? Array<*> ?: emptyArray<Any?>()
+                        val strArgs = Array(whereArgs.size) { i -> whereArgs[i]?.toString() ?: "" }
+                        receiptBgExecutor.execute {
+                            runCatching {
+                                db.rawQuery(
+                                    "SELECT m.from_me, m.participant_hash, j.raw_string FROM message m JOIN chat c ON m.chat_row_id = c._id JOIN jid j ON c.jid_row_id = j._id WHERE $whereClause LIMIT 1",
+                                    strArgs,
+                                ).use { cur ->
+                                    if (!cur.moveToFirst()) return@use
+                                    if (cur.getInt(0) != 1) return@use
+                                    val isStatus = !cur.isNull(1)
+                                    val rawJid = cur.getString(2) ?: return@use
+                                    if (rawJid.endsWith("@g.us") || rawJid.contains("broadcast")) return@use
+                                    emitReadToast(if (isStatus) "status" else "msg", normalizeUserJid(rawJid))
+                                }
+                            }
+                        }
+                    } else if (table == "receipt_user") {
+                        val readTs = values.getAsLong("read_timestamp") ?: 0L
+                        if (readTs <= 0L) return
+                        val msgRowId = values.getAsLong("message_row_id") ?: return
+                        val jidRowId = values.getAsLong("receipt_user_jid_row_id") ?: return
+                        receiptBgExecutor.execute {
+                            runCatching {
+                                db.rawQuery(
+                                    "SELECT m.from_me, m.participant_hash, j.raw_string FROM message m JOIN jid j ON j._id = ? WHERE m._id = ? LIMIT 1",
+                                    arrayOf(jidRowId.toString(), msgRowId.toString()),
+                                ).use { cur ->
+                                    if (!cur.moveToFirst()) return@use
+                                    if (cur.getInt(0) != 1) return@use
+                                    val isStatus = !cur.isNull(1)
+                                    val rawJid = cur.getString(2) ?: return@use
+                                    if (rawJid.endsWith("@g.us") || rawJid.contains("broadcast")) return@use
+                                    emitReadToast(if (isStatus) "status" else "msg", normalizeUserJid(rawJid))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            XposedBridge.hookAllMethods(android.database.sqlite.SQLiteDatabase::class.java, "insertWithOnConflict", sqliteReadHook)
+            XposedBridge.hookAllMethods(android.database.sqlite.SQLiteDatabase::class.java, "updateWithOnConflict", sqliteReadHook)
+        }.onFailure { android.util.Log.w("NexFusion", "WhatsApp ToastViewedMessage hook skipped", it) }
     }
 
     fun ensureVoiceNoteQualityHooked(appContext: Context, classLoader: ClassLoader) {
