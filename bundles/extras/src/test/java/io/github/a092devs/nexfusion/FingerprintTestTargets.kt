@@ -10,4 +10,5 @@ val fingerprintTestTargets = mapOf(
     "com.adobe.scan.android" to FingerprintTestTarget("AdobeScan", "extras/adobescan"),
     "idm.internet.download.manager" to FingerprintTestTarget("IDM", "extras/idm"),
     "org.telegram.messenger" to FingerprintTestTarget("Telegram", "extras/telegram"),
+    "com.life360.android.safetymapd" to FingerprintTestTarget("Life360", "extras/life360"),
 )
