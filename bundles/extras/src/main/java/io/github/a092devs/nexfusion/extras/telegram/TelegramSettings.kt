@@ -49,11 +49,19 @@ internal object TelegramPrefs {
     fun init(context: Context): SharedPreferences {
         return prefs ?: (context.applicationContext ?: context)
             .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .also { prefs = it }
+            .also {
+                prefs = it
+                io.github.a092devs.nexfusion.extras.common.SafeModeGuard.attach(
+                    context = context,
+                    namespace = "telegram",
+                    appPrefs = it,
+                ) { activity -> TelegramSettingsInjector.showSettingsDialog(activity) }
+            }
     }
 
     fun getBool(context: Context, key: String, default: Boolean): Boolean {
         val sp = init(context)
+        if (io.github.a092devs.nexfusion.extras.common.SafeModeGuard.isSafeMode("telegram")) return false
         val uiKey = "$UI_PREFIX$key"
         return if (sp.contains(uiKey)) sp.getBoolean(uiKey, default) else managerEnabledPatches.contains(key)
     }
@@ -562,6 +570,7 @@ internal object TelegramSettingsInjector {
 
             val hasNativeSettings = XposedHelpers.findClassIfExists("org.telegram.ui.SettingsActivity", classLoader) != null &&
                 XposedHelpers.findClassIfExists("org.telegram.ui.ActionBar.ActionBarMenuItem", classLoader) != null
+            installDrawerMenuInjector(classLoader)
             PatcherLog.info { "Telegram: NexFusion settings injector registered (nativeMenu=$hasNativeSettings)" }
             if (!hasNativeSettings) {
                 installOverflowPopupFallback()
@@ -573,19 +582,140 @@ internal object TelegramSettingsInjector {
     }
 
     /**
+     * Injects a "NexFusion" entry into the navigation drawer (hamburger menu)
+     * for clients that enable `navigationDrawerEnabled` (e.g., Nagram / Nekogram XF).
+     */
+    private fun installDrawerMenuInjector(classLoader: ClassLoader) {
+        val adapterCls = XposedHelpers.findClassIfExists(
+            "org.telegram.ui.Adapters.DrawerLayoutAdapter",
+            classLoader,
+        ) ?: return
+        val itemCls = XposedHelpers.findClassIfExists(
+            "org.telegram.ui.Adapters.DrawerLayoutAdapter\$Item",
+            classLoader,
+        ) ?: return
+
+        val drawerItemId = MENU_ITEM_ID
+        val alreadyInjected: (List<*>) -> Boolean = { list ->
+            list.any { item ->
+                item != null && runCatching { XposedHelpers.getIntField(item, "id") == drawerItemId }.getOrDefault(false)
+            }
+        }
+
+        val drawerIconRes: (Context?) -> Int = { ctx ->
+            if (ctx == null) 0
+            else listOf("msg_settings", "msg_settings_solar", "outline_settings")
+                .firstNotNullOfOrNull { name -> ctx.resources.getIdentifier(name, "drawable", ctx.packageName).takeIf { it != 0 } } ?: 0
+        }
+
+        val itemCtor = runCatching {
+            itemCls.getDeclaredConstructor(Int::class.javaPrimitiveType, CharSequence::class.java, Int::class.javaPrimitiveType)
+                .apply { isAccessible = true }
+        }.getOrNull() ?: return
+
+        runCatching {
+            XposedBridge.hookAllMethods(adapterCls, "resetItems", object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val adapter = param.thisObject ?: return
+                    @Suppress("UNCHECKED_CAST")
+                    val items = runCatching {
+                        XposedHelpers.getObjectField(adapter, "items") as? MutableList<Any?>
+                    }.getOrNull() ?: return
+                    if (alreadyInjected(items)) return
+                    val ctx = runCatching {
+                        XposedHelpers.getObjectField(adapter, "mContext") as? Context
+                    }.getOrNull()
+                    val nfItem = runCatching {
+                        itemCtor.newInstance(drawerItemId, "NexFusion", drawerIconRes(ctx))
+                    }.getOrNull() ?: return
+                    val settingsIdx = items.indexOfFirst { item ->
+                        item != null && runCatching { XposedHelpers.getIntField(item, "id") == 8 }.getOrDefault(false)
+                    }
+                    if (settingsIdx >= 0) {
+                        items.add(settingsIdx + 1, nfItem)
+                    } else {
+                        items.add(nfItem)
+                    }
+                }
+            })
+        }
+
+        val launchCls = XposedHelpers.findClassIfExists("org.telegram.ui.LaunchActivity", classLoader)
+        if (launchCls != null) {
+            runCatching {
+                XposedBridge.hookAllMethods(adapterCls, "getId", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        if (param.result == drawerItemId) {
+                            // Keep id unique so LaunchActivity's drawer click listener receives it
+                            param.result = drawerItemId
+                        }
+                    }
+                })
+            }
+            val recyclerViewCls = XposedHelpers.findClassIfExists(
+                "org.telegram.ui.Components.RecyclerListView\$OnItemClickListener",
+                classLoader,
+            )
+            runCatching {
+                XposedBridge.hookAllMethods(adapterCls, "onBindViewHolder", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val adapter = param.thisObject ?: return
+                        val pos = param.args.getOrNull(1) as? Int ?: return
+                        val id = runCatching { XposedHelpers.callMethod(adapter, "getId", pos) as? Int }.getOrNull() ?: return
+                        if (id != drawerItemId) return
+                        val holder = param.args.getOrNull(0) ?: return
+                        val itemView = runCatching { XposedHelpers.getObjectField(holder, "itemView") as? View }.getOrNull() ?: return
+                        itemView.setOnClickListener { v ->
+                            val activity = resolveActivity(v.context) ?: return@setOnClickListener
+                            runCatching {
+                                val drawerLayout = XposedHelpers.getObjectField(activity, "drawerLayoutContainer")
+                                if (drawerLayout != null) {
+                                    XposedHelpers.callMethod(drawerLayout, "closeDrawer", false)
+                                }
+                            }
+                            showSettingsDialog(activity)
+                        }
+                    }
+                })
+            }
+        }
+        PatcherLog.info { "Telegram: DrawerLayoutAdapter NexFusion menu injector registered" }
+    }
+
+    /**
      * R8-proof three-dots overflow menu injector for obfuscated Telegram builds
      * (such as Telegram Web 13.4+). Hooks PopupWindow display calls and appends a
      * native-styled "NexFusion" item directly inside the overflow menu.
+     * Uses Telegram's own localized string resources dynamically — no hardcoded words.
      */
     private fun installOverflowPopupFallback() {
         val rowTag = "nexfusion_tg_overflow_row"
-        val mainMenuHints = setOf(
-            "new group", "new channel", "new secret chat", "saved messages",
-            "settings", "contacts", "calls", "edit name", "log out",
-            "my profile", "edit info", "set username", "set profile photo",
+        val menuStringResKeys = arrayOf(
+            "NewGroup", "NewChannel", "NewSecretChat", "SavedMessages",
+            "Settings", "Contacts", "Calls", "EditName", "LogOut",
+            "MyProfile", "EditInfo", "SetUsername", "SetProfilePhoto",
         )
+        var cachedLocalizedHints: Set<String>? = null
 
-        fun findMenuListAndSampleRow(root: View): Pair<LinearLayout, View>? {
+        fun resolveLocalizedMenuHints(ctx: Context): Set<String> {
+            cachedLocalizedHints?.let { return it }
+            val resolved = HashSet<String>()
+            val pkg = ctx.packageName
+            val res = ctx.resources
+            for (key in menuStringResKeys) {
+                val id = res.getIdentifier(key, "string", pkg)
+                if (id != 0) {
+                    runCatching { res.getString(id).trim().lowercase(Locale.ROOT) }
+                        .getOrNull()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { resolved.add(it) }
+                }
+            }
+            if (resolved.isNotEmpty()) cachedLocalizedHints = resolved
+            return resolved
+        }
+
+        fun findMenuListAndSampleRow(root: View, ctx: Context, hints: Set<String>): Pair<LinearLayout, View>? {
             val queue = ArrayDeque<View>()
             queue.add(root)
             var visited = 0
@@ -594,15 +724,20 @@ internal object TelegramSettingsInjector {
                 visited++
                 if (v is LinearLayout && v.orientation == LinearLayout.VERTICAL && v.childCount >= 2) {
                     var matchedHint = false
+                    var rowCountWithText = 0
                     var sampleRow: View? = null
                     for (i in 0 until v.childCount) {
                         val child = v.getChildAt(i) ?: continue
                         if (child.tag == rowTag) return null // Already injected
+                        var childHasText = false
                         if (child is TextView) {
                             val t = child.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                            if (t in mainMenuHints) matchedHint = true
-                            if (sampleRow == null && child.visibility == View.VISIBLE && t.isNotEmpty()) {
-                                sampleRow = child
+                            if (t.isNotEmpty()) {
+                                childHasText = true
+                                if (t in hints) matchedHint = true
+                                if (sampleRow == null && child.visibility == View.VISIBLE) {
+                                    sampleRow = child
+                                }
                             }
                         } else if (child is android.view.ViewGroup) {
                             val innerQueue = ArrayDeque<View>()
@@ -611,17 +746,21 @@ internal object TelegramSettingsInjector {
                                 val iv = innerQueue.removeFirst()
                                 if (iv is TextView) {
                                     val t = iv.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                                    if (t in mainMenuHints) matchedHint = true
-                                    if (sampleRow == null && child.visibility == View.VISIBLE && t.isNotEmpty()) {
-                                        sampleRow = child
+                                    if (t.isNotEmpty()) {
+                                        childHasText = true
+                                        if (t in hints) matchedHint = true
+                                        if (sampleRow == null && child.visibility == View.VISIBLE) {
+                                            sampleRow = child
+                                        }
                                     }
                                 } else if (iv is android.view.ViewGroup) {
                                     for (j in 0 until iv.childCount) innerQueue.add(iv.getChildAt(j))
                                 }
                             }
                         }
+                        if (childHasText) rowCountWithText++
                     }
-                    if (matchedHint && sampleRow != null) {
+                    if ((matchedHint || (hints.isEmpty() && rowCountWithText >= 3)) && sampleRow != null) {
                         return v to sampleRow
                     }
                 }
@@ -655,8 +794,8 @@ internal object TelegramSettingsInjector {
         fun injectIntoPopup(popup: android.widget.PopupWindow, anchor: View?) {
             val contentView = popup.contentView ?: return
             if (contentView.findViewWithTag<View>(rowTag) != null) return
-            val (menuList, sampleRow) = findMenuListAndSampleRow(contentView) ?: return
             val ctx = contentView.context ?: return
+            val (menuList, sampleRow) = findMenuListAndSampleRow(contentView, ctx, resolveLocalizedMenuHints(ctx)) ?: return
             val density = ctx.resources.displayMetrics.density
             val sampleTv = findSampleTextView(sampleRow)
             val sampleIv = findSampleImageView(sampleRow)
@@ -726,9 +865,17 @@ internal object TelegramSettingsInjector {
             override fun afterHookedMethod(param: MethodHookParam) {
                 val popup = param.thisObject as? android.widget.PopupWindow ?: return
                 val anchor = param.args.firstOrNull() as? View
-                popup.contentView?.post {
+                val content = popup.contentView ?: return
+                content.post {
                     runCatching { injectIntoPopup(popup, anchor) }
                 }
+                content.postDelayed({
+                    runCatching {
+                        if (content.findViewWithTag<View>(rowTag) == null) {
+                            injectIntoPopup(popup, anchor)
+                        }
+                    }
+                }, 80L)
             }
         }
         runCatching {
@@ -976,6 +1123,15 @@ internal object TelegramSettingsInjector {
                 isChecked = if (sp.contains(uiKey)) sp.getBoolean(uiKey, current) else current
                 thumbTintList = ColorStateList.valueOf(if (isChecked) accent else textSecondary)
                 setOnCheckedChangeListener { _, checked ->
+                    val prev = sp.getBoolean(uiKey, isChecked)
+                    io.github.a092devs.nexfusion.extras.common.SafeModeGuard.recordToggleChange(
+                        context = ctx,
+                        namespace = "telegram",
+                        prefKey = uiKey,
+                        oldValue = prev,
+                        newValue = checked,
+                        label = title,
+                    )
                     sp.edit().putBoolean(uiKey, checked).apply()
                     thumbTintList = ColorStateList.valueOf(if (checked) accent else textSecondary)
                     onChange(checked)

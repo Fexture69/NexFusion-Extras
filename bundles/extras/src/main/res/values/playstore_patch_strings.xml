@@ -27,7 +27,7 @@
     <string name="patch_name_playstore_hide_library">Hide Library</string>
     <string name="patch_desc_playstore_hide_library">Hides the Library entry from the account menu.</string>
     <string name="patch_name_playstore_hide_play_pass">Hide Play Pass</string>
-    <string name="patch_desc_playstore_hide_play_pass">Hides the Play Pass entry from the account menu.</string>
+    <string name="patch_desc_playstore_hide_play_pass">Hides the Play Pass entry from the account menu and Play Pass promotional banners from the homepage.</string>
     <string name="patch_name_playstore_hide_play_protect">Hide Play Protect</string>
     <string name="patch_desc_playstore_hide_play_protect">Hides the Play Protect row and card in Manage apps &amp; device.</string>
     <string name="patch_name_playstore_hide_device_sync">Hide device sync</string>

@@ -152,8 +152,6 @@
     <string name="wa_desc_remove_caption_limit">السماح بطول غير محدود لتعليقات الصور والفيديو والمستندات</string>
     <string name="wa_title_unsupported_audio_transcode">تحويل الصوت غير المدعوم</string>
     <string name="wa_desc_unsupported_audio_transcode">إجبار إعادة ترميز الصوت لمقاطع الفيديو ذات ترميز AAC غير المتوافق</string>
-    <string name="wa_title_volume_call_mute">كتم رنين المكالمة بأزرار الصوت</string>
-    <string name="wa_desc_volume_call_mute">كتم نغمة المكالمة الواردة بأزرار الصوت خارج وضع ملء الشاشة</string>
     <string name="wa_title_custom_privacy">الخصوصية المخصصة لكل جهة اتصال</string>
     <string name="wa_desc_custom_privacy">تخصيص إخفاء القراءة والكتابة والاستلام وحظر المكالمات لكل محادثة</string>
 </resources>

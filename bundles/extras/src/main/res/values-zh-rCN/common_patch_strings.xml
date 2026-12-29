@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="patch_name_disable_ads">禁用广告</string>
   <string name="patch_desc_disable_ads">禁用应用内广告和广告加载 SDK。</string>
@@ -49,4 +49,7 @@
   <string name="patch_desc_upload_instants_from_gallery">在 Instants（QuickSnap）相机中添加相册按钮，可直接从相册发送照片。</string>
   <string name="patch_name_copy_profile_username">复制个人资料用户名</string>
   <string name="patch_desc_copy_profile_username">长按个人资料页的用户名即可将其复制到剪贴板。</string>
+    <string name="patch_warning_split_settings">提示：单个开关在 NexFusion Manager 中管理。启用任意补丁后，应用内 NexFusion 菜单会自动开启，用于子菜单和个性化设置。</string>
+    <string name="patch_warning_ban_risk">警告：此功能可能导致账号受限或临时封禁，请自行承担风险。</string>
+    <string name="patch_warning_experimental">警告：实验性功能。如果导致闪退，安全模式会自动撤销最近更改的开关。</string>
 </resources>

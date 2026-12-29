@@ -2,12 +2,12 @@
 <resources>
     <string name="patch_desc_hide_upgrade_promotions">अपग्रेड पॉपअप, ऑनबोर्डिंग प्रॉम्प्ट और अकाउंट अपग्रेड बैनर छिपाता है।</string>
     <string name="patch_desc_remove_server_change_delay">फ़्री प्लान्स पर सर्वर बदलने के बीच का वेट टाइम और कूलडाउन हटाता है।</string>
-    <string name="patch_desc_show_free_server_locations">फ़्री टियर प्लान वाले यूज़र्स को रैंडम असाइनमेंट के बजाय सीधे फ़्री सर्वर लोकेशंस/देश ब्राउज़ करने, सर्च करने और कनेक्ट करने की सुविधा देता है।</string>
+    <string name="patch_desc_show_free_server_locations">फ़्री प्लान यूज़र्स को रैंडम सिलेक्शन की जगह सीधे फ़्री सर्वर लोकेशंस/देश ब्राउज़, सर्च और कनेक्ट करने देता है।</string>
     <string name="patch_desc_unlock_advanced_settings_netshield">NetShield ऐड/ट्रैकर ब्लॉकिंग, स्प्लिट टनलिंग, कस्टम DNS और LAN कनेक्शन अनलॉक करता है।</string>
     <string name="patch_name_hide_upgrade_promotions">अपग्रेड प्रमोशन छिपाएँ</string>
     <string name="patch_name_remove_server_change_delay">सर्वर चेंज डिले हटाएँ</string>
     <string name="patch_name_show_free_server_locations">फ़्री सर्वर लोकेशंस दिखाएँ</string>
     <string name="patch_name_unlock_advanced_settings_netshield">एडवांस्ड सेटिंग्स और NetShield अनलॉक करें</string>
-    <string name="patch_name_enable_guest_mode">गेस्ट मोड सक्षम करें</string>
-    <string name="patch_desc_enable_guest_mode">बिना खाते में साइन इन किए Proton VPN का उपयोग करने की अनुमति देता है।</string>
+    <string name="patch_name_enable_guest_mode">गेस्ट मोड चालू करें</string>
+    <string name="patch_desc_enable_guest_mode">बिना अकाउंट साइन-इन किए Proton VPN यूज़ करने देता है।</string>
 </resources>

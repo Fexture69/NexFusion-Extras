@@ -637,16 +637,32 @@ internal object FacebookMediaCapture {
 internal object FacebookPrefs {
     private const val PREFS_NAME = "nexfusion_facebook_prefs"
 
+    private fun init(context: Context): android.content.SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also {
+            io.github.a092devs.nexfusion.extras.common.SafeModeGuard.attach(
+                context = context,
+                namespace = "facebook",
+                appPrefs = it,
+            ) { activity -> FacebookSettingsDialog.show(activity) }
+        }
+
     fun getBool(context: Context, key: String, defaultValue: Boolean): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(key, defaultValue)
+        val sp = init(context)
+        if (io.github.a092devs.nexfusion.extras.common.SafeModeGuard.isSafeMode("facebook")) return false
+        return sp.getBoolean(key, defaultValue)
     }
 
     fun putBool(context: Context, key: String, value: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(key, value)
-            .apply()
+        val sp = init(context)
+        io.github.a092devs.nexfusion.extras.common.SafeModeGuard.recordToggleChange(
+            context = context,
+            namespace = "facebook",
+            prefKey = key,
+            oldValue = sp.getBoolean(key, false),
+            newValue = value,
+            label = key,
+        )
+        sp.edit().putBoolean(key, value).apply()
     }
 }
 

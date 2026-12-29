@@ -34,10 +34,73 @@ internal object WhatsAppSeparateGroups {
     private val tabInstances = ConcurrentHashMap<Int, WeakReference<Any>>()
     private val inIconTab = ThreadLocal.withInitial { false }
     @Volatile private var groupDrawableId = 0
+    private val hookedNavClasses = ConcurrentHashMap.newKeySet<String>()
+    private val hookedMenuMaxClasses = ConcurrentHashMap.newKeySet<String>()
+
+    private fun raiseMenuMaxItemCount(menu: Menu, minCount: Int) {
+        var cls: Class<*>? = menu.javaClass
+        while (cls != null && cls != Any::class.java) {
+            for (f in cls.declaredFields) {
+                if (Modifier.isStatic(f.modifiers) || f.type != Int::class.javaPrimitiveType) continue
+                val name = f.name.lowercase()
+                if (name.contains("maxitem") || name.contains("max_item")) {
+                    runCatching {
+                        f.isAccessible = true
+                        if (f.getInt(menu) < minCount) f.setInt(menu, minCount)
+                    }
+                }
+            }
+            cls = cls.superclass
+        }
+    }
+
+    private fun ensureNavClassMaxItemsHooked(navCls: Class<*>) {
+        var cls: Class<*>? = navCls
+        while (cls != null && cls != android.view.ViewGroup::class.java && cls != Any::class.java) {
+            if (hookedNavClasses.add(cls.name)) {
+                runCatching {
+                    val m = cls.getDeclaredMethod("getMaxItemCount")
+                    XposedBridge.hookMethod(m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            if (!enabled) return
+                            val orig = param.result as? Int ?: 5
+                            val needed = maxOf(orig, tabs.size, 6)
+                            if (orig < needed) param.result = needed
+                        }
+                    })
+                }
+            }
+            cls = cls.superclass
+        }
+    }
+
+    private fun ensureMenuMaxItemsHooked(menu: Menu) {
+        val needed = maxOf(tabs.size, 6)
+        raiseMenuMaxItemCount(menu, needed)
+        val menuCls = menu.javaClass
+        if (hookedMenuMaxClasses.add(menuCls.name)) {
+            runCatching {
+                val addInternal = menuCls.declaredMethods.firstOrNull { m ->
+                    m.name == "addInternal" && m.parameterTypes.size == 4
+                }
+                if (addInternal != null) {
+                    XposedBridge.hookMethod(addInternal, object : XC_MethodHook() {
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            if (!enabled) return
+                            val m = param.thisObject as? Menu ?: return
+                            raiseMenuMaxItemCount(m, maxOf(tabs.size, m.size() + 2, 6))
+                        }
+                    })
+                }
+            }
+        }
+    }
 
     fun ensureGroupTabIcon(bar: ViewGroup) {
         if (!enabled) return
+        ensureNavClassMaxItemsHooked(bar.javaClass)
         val menu = runCatching { bar.javaClass.getMethod("getMenu").invoke(bar) as? Menu }.getOrNull() ?: return
+        ensureMenuMaxItemsHooked(menu)
         val item = menu.findItem(GROUPS) ?: return
         if (item.icon == null) {
             if (groupDrawableId > 0) {
@@ -60,28 +123,24 @@ internal object WhatsAppSeparateGroups {
                 ?: appContext.resources.getIdentifier("ic_group", "drawable", appContext.packageName)
             groupDrawableId = commDrawableId
 
-            // 1. Allow >4 tabs in BottomNavigationView / NavigationBarView + hook runtime Menu class for icon
+            // 1. Dynamically allow extra tabs in BottomNavigationView / NavigationBarView + runtime Menu subclasses
             val navClasses = listOfNotNull(
                 XposedHelpers.findClassIfExists("com.google.android.material.navigation.NavigationBarView", classLoader),
                 XposedHelpers.findClassIfExists("com.google.android.material.bottomnavigation.BottomNavigationView", classLoader),
             )
             for (navCls in navClasses) {
-                runCatching {
-                    val m = navCls.getDeclaredMethod("getMaxItemCount")
-                    XposedBridge.hookMethod(m, object : XC_MethodHook() {
-                        override fun beforeHookedMethod(param: MethodHookParam) {
-                            if (enabled) param.result = 99
-                        }
-                    })
-                }
+                ensureNavClassMaxItemsHooked(navCls)
                 runCatching {
                     val getMenu = navCls.getMethod("getMenu")
                     XposedBridge.hookMethod(getMenu, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            if (!enabled || commDrawableId <= 0) return
+                            if (!enabled) return
                             val menu = param.result as? Menu ?: return
-                            hookMenuAddOnce(menu.javaClass, commDrawableId)
-                            menu.findItem(GROUPS)?.let { if (it.icon == null) it.setIcon(commDrawableId) }
+                            ensureMenuMaxItemsHooked(menu)
+                            if (commDrawableId > 0) {
+                                hookMenuAddOnce(menu.javaClass, commDrawableId)
+                                menu.findItem(GROUPS)?.let { if (it.icon == null) it.setIcon(commDrawableId) }
+                            }
                         }
                     })
                 }

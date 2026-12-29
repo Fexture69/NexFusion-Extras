@@ -64,16 +64,12 @@ internal object WhatsAppExtraFeatures {
     @Volatile var chatStats = false
     @Volatile var reactionHistory = false
     @Volatile var unsupportedAudioTranscode = false
-    @Volatile var volumeCallMute = false
 
     private val captionHooked = AtomicBoolean(false)
     private val exifHooked = AtomicBoolean(false)
-    private val volumeCallMuteHooked = AtomicBoolean(false)
     private val reactionHistoryHooked = AtomicBoolean(false)
     private val audioTranscodeHooked = AtomicBoolean(false)
     private val lockedChatsGuardHooked = AtomicBoolean(false)
-    @Volatile private var activeRingtoneRef: java.lang.ref.WeakReference<Ringtone>? = null
-    @Volatile private var activeMediaPlayerRef: java.lang.ref.WeakReference<MediaPlayer>? = null
     private val inReactionHook = ThreadLocal.withInitial { false }
     private val suppressLockedNotifs = ThreadLocal.withInitial { false }
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -97,84 +93,15 @@ internal object WhatsAppExtraFeatures {
         chatStats = WhatsAppPrefs.getBool(context, "chat_stats", false)
         reactionHistory = WhatsAppPrefs.getBool(context, "reaction_history", false)
         unsupportedAudioTranscode = WhatsAppPrefs.getBool(context, "unsupported_audio_transcode", false)
-        volumeCallMute = WhatsAppPrefs.getBool(context, "volume_call_mute", false)
     }
 
     fun ensureHooked(patchExecutor: PatchExecutor, appContext: Context) {
         syncFromPrefs(appContext)
         ensureCaptionLimitHooked()
         ensureExifStripperHooked(appContext)
-        ensureVolumeCallMuteHooked(appContext)
         ensureReactionHistoryHooked(appContext)
         ensureUnsupportedAudioTranscodeHooked(patchExecutor, appContext)
         ensureLockedChatsNotificationGuard(patchExecutor, appContext)
-    }
-
-    private fun ensureVolumeCallMuteHooked(appContext: Context) {
-        if (!volumeCallMuteHooked.compareAndSet(false, true)) return
-        runCatching {
-            fun silenceActiveRingtone() {
-                runCatching { activeRingtoneRef?.get()?.stop() }
-                runCatching {
-                    activeMediaPlayerRef?.get()?.let { mp ->
-                        if (mp.isPlaying) {
-                            mp.setVolume(0f, 0f)
-                            mp.pause()
-                        }
-                    }
-                }
-                @Suppress("DEPRECATION")
-                runCatching {
-                    (appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.cancel()
-                }
-            }
-
-            XposedBridge.hookAllMethods(
-                Ringtone::class.java,
-                "play",
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val rt = param.thisObject as? Ringtone ?: return
-                        activeRingtoneRef = java.lang.ref.WeakReference(rt)
-                    }
-                },
-            )
-            XposedBridge.hookAllMethods(
-                MediaPlayer::class.java,
-                "start",
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val mp = param.thisObject as? MediaPlayer ?: return
-                        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                        if (am?.mode == AudioManager.MODE_RINGTONE) {
-                            activeMediaPlayerRef = java.lang.ref.WeakReference(mp)
-                        }
-                    }
-                },
-            )
-            XposedBridge.hookAllMethods(
-                Activity::class.java,
-                "dispatchKeyEvent",
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        if (!volumeCallMute) return
-                        val event = param.args.getOrNull(0) as? KeyEvent ?: return
-                        if (event.action != KeyEvent.ACTION_DOWN) return
-                        val code = event.keyCode
-                        if (code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_UP) return
-                        val rt = activeRingtoneRef?.get()
-                        val mp = activeMediaPlayerRef?.get()
-                        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                        val isRinging = (rt != null && runCatching { rt.isPlaying }.getOrDefault(false)) ||
-                            (mp != null && runCatching { mp.isPlaying }.getOrDefault(false)) ||
-                            am?.mode == AudioManager.MODE_RINGTONE
-                        if (!isRinging) return
-                        silenceActiveRingtone()
-                        param.result = true
-                    }
-                },
-            )
-        }
     }
 
     private fun ensureCaptionLimitHooked() {

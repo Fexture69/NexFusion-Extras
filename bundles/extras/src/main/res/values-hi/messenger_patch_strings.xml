@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="patch_name_save_any_story">कोई भी स्टोरी सेव करें</string>
-    <string name="patch_desc_save_any_story">Messenger स्टोरी से फ़ोटो और वीडियो सेव करने की सुविधा अनलॉक करता है।</string>
+    <string name="patch_desc_save_any_story">Messenger स्टोरी से फ़ोटो और वीडियो सेव करने का ऑप्शन अनलॉक करता है।</string>
     <string name="patch_name_save_voice_messages">वॉइस मैसेज सेव करें</string>
     <string name="patch_desc_save_voice_messages">चलाए गए वॉइस क्लिप को कैप्चर करता है ताकि आप ऑडियो मैसेज फोन में सेव कर सकें।</string>
     <string name="patch_name_keep_unsent_messages">डिलीट किए गए मैसेज बचाएं</string>
     <string name="patch_desc_keep_unsent_messages">भेजने वाले के अनसेंड करने के बाद भी Messenger को मैसेज हटाने से रोकता है।</string>
-    <string name="patch_name_allow_screenshots_screen_recording">स्क्रीनशॉट और स्क्रीन रिकॉर्डिंग की अनुमति दें</string>
+    <string name="patch_name_allow_screenshots_screen_recording">स्क्रीनशॉट्स और स्क्रीन रिकॉर्डिंग अलाउ करें</string>
     <string name="patch_desc_allow_screenshots_screen_recording">Messenger में FLAG_SECURE पाबंदी हटाता है ताकि आप कहीं भी स्क्रीनशॉट ले सकें।</string>
     <string name="patch_name_keep_chat_pop_ups">चैट पॉप-अप चालू रखें</string>
     <string name="patch_desc_keep_chat_pop_ups">चैट हेड चालू होने पर Messenger को मैसेज नोटिफिकेशन पॉप-अप बंद करने से रोकता है।</string>
@@ -31,5 +31,5 @@
     <string name="patch_name_amoled_dark_theme">AMOLED डार्क थीम</string>
     <string name="patch_desc_amoled_dark_theme">Messenger के डार्क मोड में पूरी तरह काला AMOLED बैकग्राउंड लगाता है।</string>
     <string name="patch_name_high_screen_refresh_rate">हाई स्क्रीन रिफ्रेश रेट</string>
-    <string name="patch_desc_high_screen_refresh_rate">Messenger के अंदर उपलब्ध सबसे तेज़ स्क्रीन रिफ्रेश रेट का उपयोग करता है।</string>
+    <string name="patch_desc_high_screen_refresh_rate">Messenger के अंदर सबसे फ़ास्ट स्क्रीन रिफ्रेश रेट यूज़ करता है।</string>
 </resources>

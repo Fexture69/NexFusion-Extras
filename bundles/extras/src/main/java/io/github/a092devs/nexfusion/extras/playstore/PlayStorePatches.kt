@@ -60,6 +60,8 @@ private object PlayStoreRuntime {
     var startTab: StartTab = StartTab.UNCHANGED
 
     private val streamHooksInstalled = AtomicBoolean(false)
+    private val searchSuggestionHooksInstalled = AtomicBoolean(false)
+    private val spotlightHooksInstalled = AtomicBoolean(false)
     private val navHooksInstalled = AtomicBoolean(false)
     private val manageAppsHooksInstalled = AtomicBoolean(false)
     private val selfUpdateHooksInstalled = AtomicBoolean(false)
@@ -138,44 +140,68 @@ private object PlayStoreRuntime {
 
     fun ensureStreamHooks(appContext: Application, classLoader: ClassLoader, installSearchExtras: Boolean) {
         val (_, targets) = resolveCoreTargets(appContext) ?: return
-        if (!streamHooksInstalled.compareAndSet(false, true)) return
+        if (streamHooksInstalled.compareAndSet(false, true)) {
+            val mismatches = HookGroup.inputMismatches(targets)
+            val sponsored = PresentationClassifier.from(classLoader, targets)
+            val policy = DynamicRemovalPolicy(sponsored, classLoader, targets)
+            activeGraphPolicy = policy
 
-        val mismatches = HookGroup.inputMismatches(targets)
-        val sponsored = PresentationClassifier.from(classLoader, targets)
-        val policy = DynamicRemovalPolicy(sponsored, classLoader, targets)
-        activeGraphPolicy = policy
-
-        fun tryInstall(group: HookGroup, block: () -> Unit): Boolean {
-            val reasons = mismatches[group]
-            if (reasons != null) {
-                PatcherLog.error { "PlayStore: hook group '${group.label}' refused: ${reasons.joinToString("; ")}" }
-                return false
+            fun tryInstall(group: HookGroup, block: () -> Unit): Boolean {
+                val reasons = mismatches[group]
+                if (reasons != null) {
+                    PatcherLog.error { "PlayStore: hook group '${group.label}' refused: ${reasons.joinToString("; ")}" }
+                    return false
+                }
+                return runCatching { block() }
+                    .onFailure { PatcherLog.error(it) { "PlayStore: hook group '${group.label}' failed" } }
+                    .isSuccess
             }
-            return runCatching { block() }
-                .onFailure { PatcherLog.error(it) { "PlayStore: hook group '${group.label}' failed" } }
-                .isSuccess
-        }
 
-        graphHookInstalled = tryInstall(HookGroup.GRAPH) {
-            StreamNodeFilter.install(classLoader, targets, policy)
-        }
-        tryInstall(HookGroup.CACHE) {
-            StreamCacheFilter.install(classLoader, targets, policy)
-        }
-        tryInstall(HookGroup.RESPONSE) {
-            StreamResponseFilter.install(classLoader, targets, policy)
+            graphHookInstalled = tryInstall(HookGroup.GRAPH) {
+                StreamNodeFilter.install(classLoader, targets, policy)
+            }
+            tryInstall(HookGroup.CACHE) {
+                StreamCacheFilter.install(classLoader, targets, policy)
+            }
+            tryInstall(HookGroup.RESPONSE) {
+                StreamResponseFilter.install(classLoader, targets, policy)
+            }
         }
         if (installSearchExtras) {
-            targets.suggestion?.let { suggestion ->
-                tryInstall(HookGroup.SEARCH) {
-                    SearchSuggestionFilter.install(classLoader, suggestion)
-                }
-            }
-            targets.spotlight?.let { spotlight ->
-                tryInstall(HookGroup.SPOTLIGHT) {
-                    SpotlightHeaderFilter.install(classLoader, targets, spotlight)
-                }
-            }
+            ensureSearchSuggestionHooks(appContext, classLoader)
+            ensureSpotlightHooks(appContext, classLoader)
+        }
+    }
+
+    fun ensureSearchSuggestionHooks(appContext: Application, classLoader: ClassLoader) {
+        val (_, targets) = resolveCoreTargets(appContext) ?: return
+        val suggestion = targets.suggestion ?: return
+        if (!searchSuggestionHooksInstalled.compareAndSet(false, true)) return
+        val reasons = HookGroup.inputMismatches(targets)[HookGroup.SEARCH]
+        if (reasons != null) {
+            PatcherLog.error { "PlayStore: hook group '${HookGroup.SEARCH.label}' refused: ${reasons.joinToString("; ")}" }
+            return
+        }
+        runCatching {
+            SearchSuggestionFilter.install(classLoader, suggestion)
+        }.onFailure {
+            PatcherLog.error(it) { "PlayStore: hook group '${HookGroup.SEARCH.label}' failed" }
+        }
+    }
+
+    fun ensureSpotlightHooks(appContext: Application, classLoader: ClassLoader) {
+        val (_, targets) = resolveCoreTargets(appContext) ?: return
+        val spotlight = targets.spotlight ?: return
+        if (!spotlightHooksInstalled.compareAndSet(false, true)) return
+        val reasons = HookGroup.inputMismatches(targets)[HookGroup.SPOTLIGHT]
+        if (reasons != null) {
+            PatcherLog.error { "PlayStore: hook group '${HookGroup.SPOTLIGHT.label}' refused: ${reasons.joinToString("; ")}" }
+            return
+        }
+        runCatching {
+            SpotlightHeaderFilter.install(classLoader, targets, spotlight)
+        }.onFailure {
+            PatcherLog.error(it) { "PlayStore: hook group '${HookGroup.SPOTLIGHT.label}' failed" }
         }
     }
 
@@ -407,7 +433,8 @@ private class DynamicRemovalPolicy(
             it == FilterSwitch.HIDE_LIVE_OPS ||
                 it == FilterSwitch.HIDE_PRE_REGISTRATION_GAMES ||
                 it == FilterSwitch.HIDE_SEARCH_PROMOTIONS ||
-                it == FilterSwitch.HIDE_APP_RECOMMENDATIONS
+                it == FilterSwitch.HIDE_APP_RECOMMENDATIONS ||
+                it == FilterSwitch.HIDE_PLAY_PASS
         }
         if (!hasContentFlags) return sponsored
         if (cachedSignature != current || cachedFullPolicy == null) {
@@ -506,7 +533,7 @@ private fun startTabPatch(
 val HideAdsPatch = patch(
     name = "Hide ads",
     description = "Removes sponsored app cards, ad clusters, promoted search suggestions, and spotlight banners in Google Play Store.",
-    use = true,
+    use = false,
 ) {
     runCatching {
         PlayStoreRuntime.hideAdsEnabled = true
@@ -613,11 +640,19 @@ val HideLibraryPatch = accountMenuPatch(
     switch = FilterSwitch.HIDE_LIBRARY,
 )
 
-val HidePlayPassPatch = accountMenuPatch(
+val HidePlayPassPatch = patch(
     name = "Hide Play Pass",
-    description = "Hides the Play Pass entry from the account menu.",
-    switch = FilterSwitch.HIDE_PLAY_PASS,
-)
+    description = "Hides the Play Pass entry from the account menu and Play Pass promotional banners from the homepage.",
+    use = false,
+) {
+    runCatching {
+        PlayStoreRuntime.enabledSwitches.add(FilterSwitch.HIDE_PLAY_PASS)
+        PlayStoreRuntime.ensureAccountMenuHooks(appContext, classLoader)
+        PlayStoreRuntime.ensureStreamHooks(appContext, classLoader, installSearchExtras = false)
+    }.onFailure {
+        PatcherLog.error(it) { "PlayStore: Hide Play Pass hook failed" }
+    }
+}
 
 val HidePlayProtectPatch = manageAppsPatch(
     name = "Hide Play Protect",

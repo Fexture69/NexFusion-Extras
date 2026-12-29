@@ -88,6 +88,7 @@ internal fun igPatch(
     if (!isMainProcess) return@patch
     NexFusionInstagramSettings.ensureHomeLongPressHook(appContext)
     val key = NexFusionInstagramSettings.patchKey(name)
+    NexFusionInstagramSettings.markManagerEnabled(key)
     NexFusionInstagramSettings.registerToggle(key, name, description)
     if (!NexFusionInstagramSettings.isToggleEnabled(key, appContext)) return@patch
     block()

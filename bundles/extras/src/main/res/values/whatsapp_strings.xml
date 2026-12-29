@@ -152,8 +152,6 @@
     <string name="wa_desc_remove_caption_limit">Allow unlimited caption length for photos, videos &amp; documents</string>
     <string name="wa_title_unsupported_audio_transcode">Transcode unsupported audio</string>
     <string name="wa_desc_unsupported_audio_transcode">Force audio transcoding for incompatible AAC video tracks</string>
-    <string name="wa_title_volume_call_mute">Mute call ringtone with volume</string>
-    <string name="wa_desc_volume_call_mute">Silence incoming call ringtone using volume keys outside full screen</string>
     <string name="wa_title_custom_privacy">Per-contact custom privacy</string>
     <string name="wa_desc_custom_privacy">Configure hide-read/typing/delivered &amp; call blocking per chat</string>
 </resources>

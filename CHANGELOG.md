@@ -4,6 +4,18 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.76
+
+- **New App**
+  - **Brave Browser**: Added 15 patches (all off by default), including AMOLED dark theme, external download manager, userscripts, and UI/privacy tweaks
+- **Safety & Stability**
+  - **Safe Mode & Crash Recovery**: Detects repeated startup crashes, auto-undoes the last changed toggle, saves a working snapshot, and shows a dynamically themed recovery popup
+- **Improvements & Fixes**
+  - **Play Store**: Extended **Hide Play Pass** to homepage promo banners
+  - **Telegram**: Improved NexFusion menu detection in 3-dots and drawer layouts
+  - **Instagram**: Added settings search, faster username copy, and updated ad blocking
+  - **WhatsApp**: Fixed **Separate Groups** crash with 5+ tabs
+
 ## 1.0.74
 
 - **WhatsApp**

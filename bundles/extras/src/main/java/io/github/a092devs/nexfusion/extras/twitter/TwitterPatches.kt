@@ -28,7 +28,12 @@ private fun twitterFeature(
     fn: PatchExecutor.() -> Unit,
 ): io.github.a092devs.nexfusion.Patch {
     twitterFeatureBlocks[name] = fn
-    return patch(name = name, description = description, use = use, func = fn)
+    return patch(name = name, description = description, use = false) {
+        TwitterPrefs.init(appContext)
+        TwitterFeatureState.syncFromPrefs(appContext)
+        TwitterSettingsInjector.ensureHooked(classLoader)
+        fn()
+    }
 }
 
 val TwitterRemoveAds = twitterFeature(

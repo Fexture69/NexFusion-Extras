@@ -1,13 +1,13 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="patch_name_disable_ads">ऐड्स बंद करें</string>
-  <string name="patch_desc_disable_ads">ऐप के अंदर के विज्ञापन और विज्ञापन-लोडिंग SDK बंद करता है।</string>
+  <string name="patch_desc_disable_ads">ऐप के अंदर के ऐड्स और ऐड-लोडिंग SDK बंद करता है।</string>
   <string name="patch_name_disable_telemetry">टेलीमेट्री बंद करें</string>
   <string name="patch_desc_disable_telemetry">Truecaller AppStartTracker टेलीमेट्री को शुरू होने से रोकता है।</string>
   <string name="patch_name_remove_ads">ऐड्स हटाएँ</string>
   <string name="patch_desc_remove_ads">JioHotstar लाइव ऐड्स, SGAI प्रीफ़ेचर और ऐड-क्यू प्रोसेसिंग को ब्लॉक करता है।</string>
   <string name="patch_name_bypass_signature_check">सिग्नेचर चेक बायपास करें</string>
-  <string name="patch_desc_bypass_signature_check">API एक्सेस की अनुमति देने के लिए JioHotstar ऐप सिग्नेचर वेरिफ़िकेशन को बायपास करता है।</string>
+  <string name="patch_desc_bypass_signature_check">API ऐक्सेस अलाउ करने के लिए JioHotstar ऐप सिग्नेचर वेरिफ़िकेशन बायपास करता है।</string>
   <string name="patch_name_use_system_font">सिस्टम फ़ॉन्ट इस्तेमाल करें</string>
   <string name="patch_desc_use_system_font">Adobe Clean कस्टम फ़ॉन्ट्स को डिवाइस के सिस्टम फ़ॉन्ट से बदलता है।</string>
   <string name="patch_name_unlock_premium">प्रीमियम अनलॉक करें</string>
@@ -23,7 +23,7 @@
   <string name="patch_desc_sanitize_share_links">शेयर किए गए URLs से ट्रैकिंग पैरामीटर्स (igsh, utm, fbclid) हटाता है।</string>
   <string name="patch_desc_unlock_connection_preferences">फ़्री प्लान्स पर डिफ़ॉल्ट कनेक्शन प्रोटोकॉल (WireGuard, OpenVPN, Stealth) और प्रोफ़ाइल सेटिंग्स अनलॉक करता है।</string>
   <string name="patch_name_1080p_download_quality">1080p डाउनलोड क्वालिटी</string>
-  <string name="patch_name_allow_screenshots">स्क्रीनशॉट की अनुमति दें</string>
+  <string name="patch_name_allow_screenshots">स्क्रीनशॉट्स अलाउ करें</string>
   <string name="patch_name_disable_in_app_update_checks">इन-ऐप अपडेट चेक्स बंद करें</string>
   <string name="patch_name_download_media">मीडिया डाउनलोड करें</string>
   <string name="patch_name_plus_ui_badge">Plus UI बैज</string>
@@ -49,4 +49,7 @@
   <string name="patch_desc_upload_instants_from_gallery">Instants (QuickSnap) कैमरे में एक गैलरी बटन जोड़ता है ताकि आप अपनी गैलरी से कोई भी फ़ोटो भेज सकें।</string>
   <string name="patch_name_copy_profile_username">प्रोफ़ाइल यूज़रनेम कॉपी करें</string>
   <string name="patch_desc_copy_profile_username">किसी प्रोफ़ाइल के यूज़रनेम हैंडल को क्लिपबोर्ड पर कॉपी करने के लिए उस पर लॉन्ग-प्रेस करें।</string>
+    <string name="patch_warning_split_settings">नोट: अलग-अलग टॉगल्स NexFusion Manager में हैं। कोई भी पैच चालू करने से सबमेन्यू और कस्टमाइज़ेशन के लिए ऐप के अंदर NexFusion मेन्यू अपने आप खुल जाएगा।</string>
+    <string name="patch_warning_ban_risk">चेतावनी: इस फ़ीचर से अकाउंट पर रिस्ट्रिक्शन या टेम्परेरी बैन लग सकता है। अपने रिस्क पर यूज़ करें।</string>
+    <string name="patch_warning_experimental">चेतावनी: एक्सपेरिमेंटल फ़ीचर। अगर ऐप क्रैश हो, तो सेफ़ मोड अपने आप आख़िरी बदला हुआ टॉगल बंद कर देगा।</string>
 </resources>

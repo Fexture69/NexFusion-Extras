@@ -152,8 +152,6 @@
     <string name="wa_desc_remove_caption_limit">允许照片、视频和文档使用无限制配文长度</string>
     <string name="wa_title_unsupported_audio_transcode">转码不兼容音频</string>
     <string name="wa_desc_unsupported_audio_transcode">为不兼容的 AAC 视频音轨强制启用音频转码</string>
-    <string name="wa_title_volume_call_mute">音量键静音来电铃声</string>
-    <string name="wa_desc_volume_call_mute">在非全屏来电界面使用音量键静音来电铃声</string>
     <string name="wa_title_custom_privacy">按联系人自定义隐私</string>
     <string name="wa_desc_custom_privacy">为每个聊天单独设置隐藏已读、输入状态、送达和拦截来电</string>
 </resources>

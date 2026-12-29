@@ -158,26 +158,57 @@ internal class InstagramDialog(
         }
         root.addView(header)
 
+        // Search bar (unified NexFusion settings dialog)
+        val searchWrap = LinearLayout(activity).apply {
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+        }
+        val searchBox = android.widget.EditText(activity).apply {
+            hint = "Search features…"
+            textSize = 14f
+            setTextColor(titleColor)
+            setHintTextColor(subColor)
+            isSingleLine = true
+            background = GradientDrawable().apply {
+                setColor(cardBg)
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        searchWrap.addView(io.github.a092devs.nexfusion.extras.shared.SearchClearHelper.wrap(searchBox, subColor))
+        root.addView(searchWrap)
+
         // Scrollable sections
         val scroll = ScrollView(activity).apply {
             isVerticalScrollBarEnabled = false
         }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(16))
+            setPadding(dp(16), dp(6), dp(16), dp(16))
         }
         content.addView(DialogLayoutHelper.createHintBanner(activity, palette))
 
+        data class RichSearchSection(
+            val header: TextView,
+            val card: LinearLayout,
+            val rows: MutableList<Triple<View, View?, String>> = mutableListOf(),
+        )
+        val searchableSections = mutableListOf<RichSearchSection>()
+
         for ((secIdx, sec) in sections.withIndex()) {
             if (sec.items.isEmpty()) continue
-            content.addView(TextView(activity).apply {
+            val secHeader = TextView(activity).apply {
                 text = sec.title.uppercase()
                 textSize = 11f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(sectionColor)
                 letterSpacing = 0.06f
                 setPadding(dp(6), if (secIdx == 0) dp(2) else dp(12), dp(6), dp(6))
-            })
+            }
+            content.addView(secHeader)
 
             val groupCard = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -187,6 +218,8 @@ internal class InstagramDialog(
                 }
                 clipToOutline = true
             }
+            val secEntry = RichSearchSection(secHeader, groupCard)
+            searchableSections += secEntry
 
             sec.items.forEachIndexed { idx, item ->
                 val rowBg = RippleDrawable(
@@ -273,9 +306,9 @@ internal class InstagramDialog(
                         runAction(activity, item.label, item.onClick)
                     }
                 }
-                groupCard.addView(row)
-                if (idx < sec.items.lastIndex) {
-                    groupCard.addView(View(activity).apply {
+                var dividerView: View? = null
+                if (idx > 0) {
+                    dividerView = View(activity).apply {
                         setBackgroundColor(dividerColor)
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -284,11 +317,39 @@ internal class InstagramDialog(
                             marginStart = dp(14)
                             marginEnd = dp(14)
                         }
-                    })
+                    }
+                    groupCard.addView(dividerView)
                 }
+                groupCard.addView(row)
+                secEntry.rows += Triple(row, dividerView, "${item.label} ${item.subtitle.orEmpty()}".lowercase())
             }
             content.addView(groupCard)
         }
+
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val q = s?.toString()?.trim()?.lowercase().orEmpty()
+                for (sec in searchableSections) {
+                    var anyVisible = false
+                    var firstVisible = true
+                    for ((row, div, searchable) in sec.rows) {
+                        val match = q.isEmpty() || searchable.contains(q)
+                        row.visibility = if (match) View.VISIBLE else View.GONE
+                        if (div != null) {
+                            div.visibility = if (match && !firstVisible) View.VISIBLE else View.GONE
+                        }
+                        if (match) {
+                            anyVisible = true
+                            firstVisible = false
+                        }
+                    }
+                    sec.header.visibility = if (anyVisible) View.VISIBLE else View.GONE
+                    sec.card.visibility = if (anyVisible) View.VISIBLE else View.GONE
+                }
+            }
+        })
         scroll.addView(content)
         root.addView(
             scroll,

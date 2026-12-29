@@ -62,7 +62,12 @@ internal fun crunchyrollFeature(
     func: PatchExecutor.() -> Unit,
 ): Patch {
     crunchyrollFeatureBlocks[name] = func
-    return patch(name = name, description = description, use = use, func = func)
+    return patch(name = name, description = description, use = false) {
+        CrunchyrollPrefs.init(appContext)
+        CrunchyrollRuntime.enableModSettings = true
+        CrunchyrollRuntime.ensureInstalled()
+        func()
+    }
 }
 
 internal object CrunchyrollPrefs {
@@ -73,15 +78,34 @@ internal object CrunchyrollPrefs {
     fun init(context: Context): SharedPreferences {
         return prefs ?: (context.applicationContext ?: context)
             .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .also { prefs = it }
+            .also {
+                prefs = it
+                io.github.a092devs.nexfusion.extras.common.SafeModeGuard.attach(
+                    context = context,
+                    namespace = "crunchyroll",
+                    appPrefs = it,
+                ) {}
+            }
     }
 
     fun getBool(context: Context, key: String, default: Boolean = false): Boolean {
-        return init(context).getBoolean("$UI_PREFIX$key", default)
+        val sp = init(context)
+        if (io.github.a092devs.nexfusion.extras.common.SafeModeGuard.isSafeMode("crunchyroll")) return false
+        return sp.getBoolean("$UI_PREFIX$key", default)
     }
 
     fun putBool(context: Context, key: String, value: Boolean) {
-        init(context).edit().putBoolean("$UI_PREFIX$key", value).apply()
+        val sp = init(context)
+        val fullKey = "$UI_PREFIX$key"
+        io.github.a092devs.nexfusion.extras.common.SafeModeGuard.recordToggleChange(
+            context = context,
+            namespace = "crunchyroll",
+            prefKey = fullKey,
+            oldValue = sp.getBoolean(fullKey, false),
+            newValue = value,
+            label = key,
+        )
+        sp.edit().putBoolean(fullKey, value).apply()
     }
 }
 
@@ -1070,7 +1094,7 @@ val CrunchyrollSubtitleCustomization = crunchyrollFeature(
 val CrunchyrollBrowseNewlyAdded = crunchyrollFeature(
     name = "Browse Default Sort: Newly Added",
     description = "Defaults Browse & Category sorting to Newly Added instead of Popularity.",
-    use = true,
+    use = false,
 ) {
     runCatching {
         val sortEnumCls = BrowseSortEnumFingerprint.method.declaringClass
@@ -1178,6 +1202,87 @@ val CrunchyrollNexFusionSettingsPatch = patch(
             }
         }
     }.onFailure { PatcherLog.info(it) { "Crunchyroll: SkipSegmentButton auto-skip hook failed" } }
+}
+
+val CrunchyrollLiquidGlassUi = crunchyrollFeature(
+    name = "Liquid Glass UI",
+    description = "Applies frosted glass and warm glow across Watch Screen, Show Page, Profile, Floating NavBar, and Skip buttons.",
+) {
+    CrunchyrollRuntime.enableLiquidGlassUi = true
+    runCatching {
+        MobileBottomNavigationFingerprint.hookMethod {
+            before { param ->
+                val activity = CrunchyrollRuntime.currentMainActivity.get() ?: return@before
+                if (activity.isFinishing || activity.isDestroyed) return@before
+                val selectedTab = param.args.getOrNull(0) ?: return@before
+                val onTabSelected = param.args.getOrNull(3) ?: return@before
+                val onProfileLongPress = param.args.getOrNull(4)
+                val tabs = (param.args.getOrNull(6) as? Iterable<*>)?.filterNotNull().orEmpty()
+                if (tabs.isEmpty()) return@before
+                param.result = null
+                activity.runOnUiThread {
+                    CrunchyrollGlassHelpers.updateComposeFloatingNavBar(
+                        activity = activity,
+                        selectedTab = selectedTab,
+                        tabs = tabs,
+                        onTabSelected = onTabSelected,
+                        onProfileLongPress = onProfileLongPress,
+                        onHomeLongPress = { CrunchyrollRuntime.showCrunchyrollSettingsDialog(activity) },
+                    )
+                }
+            }
+        }
+    }.onFailure { PatcherLog.info(it) { "Crunchyroll: MobileBottomNavigation hook failed" } }
+}
+
+val CrunchyrollRoundedPosters = crunchyrollFeature(
+    name = "Rounded posters",
+    description = "Rounds anime poster corners across feeds while keeping hero banners intact.",
+) {
+    CrunchyrollRuntime.enableRoundedPosters = true
+}
+
+val CrunchyrollAutoSkipIntro = crunchyrollFeature(
+    name = "Auto-skip intro & recap",
+    description = "Automatically clicks Skip Intro, Skip Recap, Skip Ending, and Skip Preview buttons when visible.",
+) {
+    runCatching {
+        val lastSkippedHash = java.util.concurrent.atomic.AtomicInteger(0)
+        val lastSkipTimeMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val mainHandler = Handler(Looper.getMainLooper())
+        SkipSegmentButtonFingerprint.hookMethod {
+            after { param ->
+                if (!CrunchyrollPrefs.getBool(appContext, "auto_skip_intro", true)) return@after
+                val vm = param.args.getOrNull(0) ?: return@after
+                val skipFlow = runCatching { vm.javaClass.getMethod("getSkipEvent").invoke(vm) }.getOrNull() ?: return@after
+                val skipEvent = runCatching { skipFlow.javaClass.getMethod("getValue").invoke(skipFlow) }.getOrNull() ?: return@after
+                val eventHash = System.identityHashCode(skipEvent)
+                val now = android.os.SystemClock.uptimeMillis()
+                if (eventHash == lastSkippedHash.get() && now - lastSkipTimeMs.get() < 2000L) return@after
+                lastSkippedHash.set(eventHash)
+                lastSkipTimeMs.set(now)
+                mainHandler.post {
+                    runCatching {
+                        vm.javaClass.getMethod("onSkipSegmentClick").invoke(vm)
+                    }
+                }
+            }
+        }
+    }.onFailure { PatcherLog.info(it) { "Crunchyroll: SkipSegmentButton auto-skip hook failed" } }
+}
+
+val CrunchyrollRememberPlaybackSpeed = crunchyrollFeature(
+    name = "Remember playback speed",
+    description = "Saves and restores your selected playback speed across episodes while keeping 2.0x hold-to-boost temporary.",
+) {
+    CrunchyrollPrefs.putBool(appContext, "remember_playback_speed", true)
+}
+
+val CrunchyrollFastControlsHide = crunchyrollFeature(
+    name = "Fast controls auto-hide",
+    description = "Hides player overlay controls sooner. Configure the delay inside Crunchyroll NexFusion settings.",
+) {
+    CrunchyrollPrefs.putBool(appContext, "fast_controls_hide", true)
 }
 
 val CrunchyrollPatches = arrayOf(

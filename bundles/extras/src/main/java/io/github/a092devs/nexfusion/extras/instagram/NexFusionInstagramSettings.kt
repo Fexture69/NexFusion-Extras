@@ -35,11 +35,17 @@ internal object NexFusionInstagramSettings {
         val key: String,
         val title: String,
         val description: String,
+        val defaultEnabled: Boolean = false,
     )
 
     private val actions = CopyOnWriteArrayList<ActionEntry>()
     private val toggles = CopyOnWriteArrayList<ToggleEntry>()
+    private val managerEnabledKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val homeHookInstalled = AtomicBoolean(false)
+
+    fun markManagerEnabled(key: String) {
+        managerEnabledKeys.add(key)
+    }
 
     @Volatile
     private var appRef: Application? = null
@@ -176,25 +182,45 @@ internal object NexFusionInstagramSettings {
     fun patchKey(name: String): String =
         name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
-    fun registerToggle(key: String, title: String, description: String) {
+    fun registerToggle(key: String, title: String, description: String, defaultEnabled: Boolean = false) {
         if (toggles.none { it.key == key || it.title.equals(title, ignoreCase = true) }) {
-            toggles += ToggleEntry(key, title, description)
+            toggles += ToggleEntry(key, title, description, defaultEnabled)
         }
     }
 
-    fun isToggleEnabled(key: String, context: Context? = appRef): Boolean {
+    fun isToggleEnabled(key: String, context: Context? = appRef, defaultEnabled: Boolean = false): Boolean {
+        if (io.github.a092devs.nexfusion.extras.common.SafeModeGuard.isSafeMode("instagram")) return false
         val ctx = context ?: runCatching {
             Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as? Context
-        }.getOrNull() ?: return true
-        return prefs(ctx).getBoolean(key, true)
+        }.getOrNull() ?: return (key in managerEnabledKeys || defaultEnabled)
+        val sp = prefs(ctx)
+        if (sp.contains(key)) return sp.getBoolean(key, defaultEnabled)
+        if (key in managerEnabledKeys) return true
+        return toggles.firstOrNull { it.key == key }?.defaultEnabled ?: defaultEnabled
     }
 
-    private fun setToggleEnabled(context: Context, key: String, enabled: Boolean) {
-        prefs(context).edit().putBoolean(key, enabled).apply()
+    private fun setToggleEnabled(context: Context, key: String, enabled: Boolean, label: String = key) {
+        val sp = prefs(context)
+        val prev = sp.getBoolean(key, false)
+        io.github.a092devs.nexfusion.extras.common.SafeModeGuard.recordToggleChange(
+            context = context,
+            namespace = "instagram",
+            prefKey = key,
+            oldValue = prev,
+            newValue = enabled,
+            label = label,
+        )
+        sp.edit().putBoolean(key, enabled).apply()
     }
 
     private fun prefs(context: Context): SharedPreferences =
-        (context.applicationContext ?: context).getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        (context.applicationContext ?: context).getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).also {
+            io.github.a092devs.nexfusion.extras.common.SafeModeGuard.attach(
+                context = context,
+                namespace = "instagram",
+                appPrefs = it,
+            ) { activity -> show(activity) }
+        }
 
     private class HomeLongClickListener(private val activity: Activity) : View.OnLongClickListener {
         override fun onLongClick(v: View?): Boolean {
@@ -276,7 +302,7 @@ internal object NexFusionInstagramSettings {
                         subtitle = toggle.description,
                         checked = isToggleEnabled(toggle.key, activity),
                         onCheckedChange = { next ->
-                            setToggleEnabled(activity, toggle.key, next)
+                            setToggleEnabled(activity, toggle.key, next, toggle.title)
                         },
                     )
                 }

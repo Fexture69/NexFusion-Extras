@@ -9,6 +9,7 @@ import io.github.a092devs.nexfusion.PatcherLog
 import io.github.a092devs.nexfusion.extras.playstore.discovery.ResolvedTargets
 import io.github.a092devs.nexfusion.extras.playstore.hook.PresentationClassifier
 import io.github.a092devs.nexfusion.extras.playstore.hook.ProtoEditor
+import io.github.a092devs.nexfusion.extras.playstore.hook.ProtoWire.containsAsciiIgnoreCase
 import io.github.a092devs.nexfusion.extras.playstore.hook.ProtoWire.containsSubsequence
 import io.github.a092devs.nexfusion.extras.playstore.hook.ProtoWire.lengthDelimitedField
 import io.github.a092devs.nexfusion.extras.playstore.hook.RemovalPolicy
@@ -35,6 +36,7 @@ class FullRemovalPolicy internal constructor(
     private val hidePreRegistrationGames: Boolean,
     private val hideSearchPromotions: Boolean,
     private val hideAppRecommendations: Boolean = false,
+    private val hidePlayPass: Boolean = false,
     private val shelfClusters: Set<Int> = emptySet(),
     internal val embeddedFields: EmbeddedEditorialFields =
         EmbeddedEditorialFields(emptyMap(), emptyMap()),
@@ -60,14 +62,16 @@ class FullRemovalPolicy internal constructor(
             case == EDITORIAL_PROMOTION_CARD ||
             case == PRE_REGISTRATION_GAMES_CLUSTER ||
             case == SEARCH_PROMOTION_CLUSTER ||
-            case == APP_RECOMMENDATION_CLUSTER
+            case == APP_RECOMMENDATION_CLUSTER ||
+            case == PLAY_PASS_BANNER
 
     override fun isUserFilter(case: Int): Boolean =
         isShelfCase(case) ||
             case == EDITORIAL_PROMOTION_CARD ||
             case == PRE_REGISTRATION_GAMES_CLUSTER ||
             case == SEARCH_PROMOTION_CLUSTER ||
-            case == APP_RECOMMENDATION_CLUSTER
+            case == APP_RECOMMENDATION_CLUSTER ||
+            case == PLAY_PASS_BANNER
 
     override fun caseName(case: Int): String =
         when (case) {
@@ -75,6 +79,7 @@ class FullRemovalPolicy internal constructor(
             PRE_REGISTRATION_GAMES_CLUSTER -> "cluster:preRegistrationGames"
             SEARCH_PROMOTION_CLUSTER -> "cluster:searchPromotion"
             APP_RECOMMENDATION_CLUSTER -> "cluster:appRecommendation"
+            PLAY_PASS_BANNER -> "banner:playPass"
             in clusterSentinels -> "shelf:cluster${SHELF_CLUSTER_BASE - case}"
             else -> sponsored.caseName(case)
         }
@@ -179,11 +184,13 @@ class FullRemovalPolicy internal constructor(
     private fun contentCase(presentation: Any): Int? =
         when (presentationKindField.getInt(presentation)) {
             PresentationClassifier.CARD_PRESENTATION -> {
-                if (hideLiveOps) editorialPromotionCase(presentation) else null
+                (if (hideLiveOps) editorialPromotionCase(presentation) else null)
+                    ?: if (hidePlayPass) playPassBannerCase(presentation) else null
             }
 
             PresentationClassifier.CLUSTER_PRESENTATION -> {
                 shelfClusterCase(presentation)
+                    ?: (if (hidePlayPass) playPassBannerCase(presentation) else null)
                     ?: (if (hideAppRecommendations) appRecommendationClusterCase(presentation) else null)
                     ?: if (hidePreRegistrationGames || hideSearchPromotions) {
                         markedClusterCase(presentation)
@@ -193,7 +200,8 @@ class FullRemovalPolicy internal constructor(
             }
 
             else -> {
-                if (hideAppRecommendations) appRecommendationClusterCase(presentation) else null
+                (if (hidePlayPass) playPassBannerCase(presentation) else null)
+                    ?: if (hideAppRecommendations) appRecommendationClusterCase(presentation) else null
             }
         }
 
@@ -210,6 +218,55 @@ class FullRemovalPolicy internal constructor(
         if (card == null || !cardKindField.declaringClass.isInstance(card)) return null
         return EDITORIAL_PROMOTION_CARD.takeIf { cardKindField.getInt(card) == LIVE_OPS_CARD_KIND }
     }
+
+    private fun playPassBannerCase(presentation: Any): Int? {
+        val kind = presentationKindField.getInt(presentation)
+        if (kind == PresentationClassifier.CLUSTER_PRESENTATION) {
+            val cluster = presentationPayloadField.get(presentation)
+            if (cluster != null && clusterCaseField.declaringClass.isInstance(cluster)) {
+                val serverLogs = clusterServerLogsField.get(cluster)
+                val logBytes =
+                    serverLogs?.let { byteStringToByteArrayMethod.invoke(it) as? ByteArray }
+                if (logBytes != null &&
+                    PLAY_PASS_LOG_MARKERS.any { marker -> logBytes.containsAsciiIgnoreCase(marker) }
+                ) {
+                    return PLAY_PASS_BANNER
+                }
+            }
+        }
+        val bytes = serializedPresentationBytes(presentation) ?: return null
+        return PLAY_PASS_BANNER.takeIf {
+            PLAY_PASS_BANNER_MARKERS.any { marker -> bytes.containsAsciiIgnoreCase(marker) }
+        }
+    }
+
+    private fun serializedPresentationBytes(presentation: Any): ByteArray? =
+        when {
+            protobufToByteArrayMethod.declaringClass.isInstance(presentation) -> {
+                protobufToByteArrayMethod.invoke(presentation) as? ByteArray
+            }
+
+            else -> {
+                val payload = presentationPayloadField.get(presentation) ?: return null
+                val target =
+                    when {
+                        cardKindField.declaringClass.isInstance(payload) -> {
+                            cardPayloadField.get(payload) ?: payload
+                        }
+
+                        clusterCaseField.declaringClass.isInstance(payload) -> {
+                            clusterPayloadField.get(payload) ?: payload
+                        }
+
+                        else -> payload
+                    }
+                if (protobufToByteArrayMethod.declaringClass.isInstance(target)) {
+                    protobufToByteArrayMethod.invoke(target) as? ByteArray
+                } else {
+                    null
+                }
+            }
+        }
 
     private fun appRecommendationClusterCase(presentation: Any): Int? {
         val bytes = when {
@@ -260,6 +317,7 @@ class FullRemovalPolicy internal constructor(
         const val PRE_REGISTRATION_GAMES_CLUSTER = -5
         const val SEARCH_PROMOTION_CLUSTER = -6
         const val APP_RECOMMENDATION_CLUSTER = -7
+        const val PLAY_PASS_BANNER = -8
         const val SHELF_CLUSTER_BASE = -1000
         const val LIVE_OPS_CARD_KIND = 32
         const val EMBEDDED_LIVE_OPS_FIELD = 2
@@ -267,6 +325,21 @@ class FullRemovalPolicy internal constructor(
         val PRE_REGISTRATION_MARKER = "pre_registration_games".toByteArray(Charsets.US_ASCII)
         val SEARCH_PROMOTION_MARKER =
             "search_quality_cluster_COLLAPSED_DEV_SUCCESS_CLUSTER".toByteArray(Charsets.US_ASCII)
+        val PLAY_PASS_LOG_MARKERS =
+            listOf(
+                "play_pass",
+                "playpass",
+                "play-pass",
+                "play/pass",
+            ).map { it.toByteArray(Charsets.US_ASCII) }
+        val PLAY_PASS_BANNER_MARKERS =
+            listOf(
+                "google play pass",
+                "play_pass",
+                "playpass",
+                "play-pass",
+                "play/pass",
+            ).map { it.toByteArray(Charsets.US_ASCII) }
         val APP_RECOMMENDATION_MARKERS =
             listOf(
                 "You might also like",
@@ -307,6 +380,7 @@ class FullRemovalPolicy internal constructor(
                 hidePreRegistrationGames = settings.isOn(FilterSwitch.HIDE_PRE_REGISTRATION_GAMES),
                 hideSearchPromotions = settings.isOn(FilterSwitch.HIDE_SEARCH_PROMOTIONS),
                 hideAppRecommendations = settings.isOn(FilterSwitch.HIDE_APP_RECOMMENDATIONS),
+                hidePlayPass = settings.isOn(FilterSwitch.HIDE_PLAY_PASS),
                 shelfClusters =
                     shelves.filterIsInstance<ShelfMatch.Cluster>().mapTo(mutableSetOf()) {
                         it.case

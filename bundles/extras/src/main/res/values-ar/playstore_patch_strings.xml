@@ -27,7 +27,7 @@
     <string name="patch_name_playstore_hide_library">إخفاء المكتبة</string>
     <string name="patch_desc_playstore_hide_library">يخفي خيار المكتبة من قائمة الحساب.</string>
     <string name="patch_name_playstore_hide_play_pass">إخفاء Play Pass</string>
-    <string name="patch_desc_playstore_hide_play_pass">يخفي خيار Play Pass من قائمة الحساب.</string>
+    <string name="patch_desc_playstore_hide_play_pass">يخفي خيار Play Pass من قائمة الحساب ولافتات Play Pass الترويجية من الصفحة الرئيسية.</string>
     <string name="patch_name_playstore_hide_play_protect">إخفاء Play Protect</string>
     <string name="patch_desc_playstore_hide_play_protect">يخفي صف وبطاقة Play Protect من إدارة التطبيقات والجهاز.</string>
     <string name="patch_name_playstore_hide_device_sync">إخفاء مزامنة الأجهزة</string>

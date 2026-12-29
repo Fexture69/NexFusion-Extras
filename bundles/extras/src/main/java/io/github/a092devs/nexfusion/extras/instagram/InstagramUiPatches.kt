@@ -448,16 +448,19 @@ private object CopyUsernameHelper {
     private const val COPY_ITEM_ID = 0x4E464355
 
     fun install(classLoader: ClassLoader) {
-        val fragmentClass = classLoader.loadClass("androidx.fragment.app.Fragment")
+        val targetCls = runCatching { classLoader.loadClass(PROFILE_FRAGMENT) }.getOrNull()
+            ?: runCatching { classLoader.loadClass("androidx.fragment.app.Fragment") }.getOrNull()
+            ?: return
+        val isDirectProfileClass = targetCls.name == PROFILE_FRAGMENT
         XposedBridge.hookAllMethods(
-            fragmentClass,
+            targetCls,
             "onResume",
             object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val frag = param.thisObject ?: return
-                    if (!isProfileFragment(frag)) return
-                    val root = runCatching { fragmentClass.getMethod("getView").invoke(frag) as? View }.getOrNull() ?: return
-                    root.postDelayed({ attach(frag, root) }, 500L)
+                    if (!isDirectProfileClass && !isProfileFragment(frag)) return
+                    val root = runCatching { frag.javaClass.getMethod("getView").invoke(frag) as? View }.getOrNull() ?: return
+                    root.postDelayed({ attach(frag, root) }, 350L)
                 }
             },
         )
@@ -473,9 +476,17 @@ private object CopyUsernameHelper {
     }
 
     private fun attach(fragment: Any, root: View) {
-        val handle = findHandle(root, profileUsername(fragment)) ?: return
+        val known = profileUsername(fragment)
+        val res = root.resources
+        val pkg = root.context.packageName
+        val titleId = res.getIdentifier("action_bar_title", "id", pkg)
+        val handle = (if (titleId != 0) root.findViewById<View>(titleId) as? TextView else null)
+            ?.takeIf { it.isShown && !it.text.isNullOrBlank() }
+            ?: findHandle(root, known, depth = 0)
+            ?: return
+        handle.isLongClickable = true
         handle.setOnLongClickListener { view ->
-            val value = usernameFromView(view as TextView, profileUsername(fragment)) ?: return@setOnLongClickListener false
+            val value = usernameFromView(view as TextView, known) ?: return@setOnLongClickListener false
             PopupMenu(view.context, view).apply {
                 menu.add(0, COPY_ITEM_ID, 0, "Copy username").setOnMenuItemClickListener {
                     val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -490,7 +501,8 @@ private object CopyUsernameHelper {
         }
     }
 
-    private fun findHandle(view: View, known: String?): TextView? {
+    private fun findHandle(view: View, known: String?, depth: Int): TextView? {
+        if (depth > 10) return null
         if (view is TextView && view.isShown) {
             val text = view.text?.toString()?.trim()?.removePrefix("@").orEmpty()
             if (text.isNotEmpty() && known != null && text.equals(known, ignoreCase = true)) {
@@ -499,7 +511,7 @@ private object CopyUsernameHelper {
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                findHandle(view.getChildAt(i), known)?.let { return it }
+                findHandle(view.getChildAt(i), known, depth + 1)?.let { return it }
             }
         }
         return null
@@ -530,3 +542,5 @@ val CopyProfileUsername = igPatch(
         PatcherLog.info { "NexFusion Instagram: CopyProfileUsername hooked" }
     }.onFailure { PatcherLog.info(it) { "NexFusion Instagram: CopyProfileUsername hook skipped" } }
 }
+
+

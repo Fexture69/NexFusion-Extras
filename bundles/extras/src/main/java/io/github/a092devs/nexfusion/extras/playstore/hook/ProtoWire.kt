@@ -24,6 +24,24 @@ internal object ProtoWire {
         return false
     }
 
+    fun ByteArray.containsAsciiIgnoreCase(needle: ByteArray): Boolean {
+        if (needle.isEmpty() || needle.size > size) return false
+        outer@ for (start in 0..size - needle.size) {
+            for (offset in needle.indices) {
+                val a = asciiLower(this[start + offset])
+                val b = asciiLower(needle[offset])
+                if (a != b) continue@outer
+            }
+            return true
+        }
+        return false
+    }
+
+    private fun asciiLower(value: Byte): Int {
+        val code = value.toInt() and 0xff
+        return if (code in 'A'.code..'Z'.code) code + 32 else code
+    }
+
     data class Varint(
         val value: Long,
         val nextIndex: Int,

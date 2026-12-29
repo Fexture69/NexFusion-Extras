@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="patch_name_disable_ads">تعطيل الإعلانات</string>
   <string name="patch_desc_disable_ads">يعطّل الإعلانات داخل التطبيق ومكتبات تحميل الإعلانات.</string>
@@ -49,4 +49,7 @@
   <string name="patch_desc_upload_instants_from_gallery">يضيف زر المعرض إلى كاميرا Instants (QuickSnap) لتتمكن من إرسال أي صورة من معرضك.</string>
   <string name="patch_name_copy_profile_username">نسخ اسم مستخدم الملف الشخصي</string>
   <string name="patch_desc_copy_profile_username">اضغط مطولاً على اسم المستخدم في الملف الشخصي لنسخه إلى الحافظة.</string>
+    <string name="patch_warning_split_settings">ملاحظة: تتم إدارة المفاتيح الفردية في NexFusion Manager. يؤدي تفعيل أي باتش إلى إظهار قائمة NexFusion داخل التطبيق للقوائم الفرعية والتخصيص.</string>
+    <string name="patch_warning_ban_risk">تحذير: قد تتسبب هذه الميزة في تقييد الحساب أو حظره مؤقتًا. استخدمها على مسؤوليتك.</string>
+    <string name="patch_warning_experimental">تحذير: ميزة تجريبية. في حال حدوث أعطال، سيقوم الوضع الآمن تلقائيًا بالتراجع عن آخر خيار تم تغييره.</string>
 </resources>

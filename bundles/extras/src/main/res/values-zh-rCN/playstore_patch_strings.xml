@@ -27,7 +27,7 @@
     <string name="patch_name_playstore_hide_library">隐藏内容库</string>
     <string name="patch_desc_playstore_hide_library">在账号菜单中隐藏“内容库”选项。</string>
     <string name="patch_name_playstore_hide_play_pass">隐藏 Play Pass</string>
-    <string name="patch_desc_playstore_hide_play_pass">在账号菜单中隐藏“Play Pass”选项。</string>
+    <string name="patch_desc_playstore_hide_play_pass">在账号菜单中隐藏“Play Pass”选项，并隐藏首页上的 Play Pass 推广横幅。</string>
     <string name="patch_name_playstore_hide_play_protect">隐藏 Play 保护机制</string>
     <string name="patch_desc_playstore_hide_play_protect">在“管理应用和设备”中隐藏 Play 保护机制行和卡片。</string>
     <string name="patch_name_playstore_hide_device_sync">隐藏设备同步</string>

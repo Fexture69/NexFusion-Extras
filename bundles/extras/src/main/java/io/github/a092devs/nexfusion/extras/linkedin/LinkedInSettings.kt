@@ -42,15 +42,34 @@ internal object LinkedInPrefs {
     fun init(context: Context): SharedPreferences {
         return prefs ?: (context.applicationContext ?: context)
             .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .also { prefs = it }
+            .also {
+                prefs = it
+                io.github.a092devs.nexfusion.extras.common.SafeModeGuard.attach(
+                    context = context,
+                    namespace = "linkedin",
+                    appPrefs = it,
+                ) { activity -> LinkedInSettings.showSettingsDialog(activity) }
+            }
     }
 
     fun getBool(context: Context, key: String, default: Boolean = false): Boolean {
-        return init(context).getBoolean("$UI_PREFIX$key", default)
+        val sp = init(context)
+        if (io.github.a092devs.nexfusion.extras.common.SafeModeGuard.isSafeMode("linkedin")) return false
+        return sp.getBoolean("$UI_PREFIX$key", default)
     }
 
     fun putBool(context: Context, key: String, value: Boolean) {
-        init(context).edit().putBoolean("$UI_PREFIX$key", value).apply()
+        val sp = init(context)
+        val fullKey = "$UI_PREFIX$key"
+        io.github.a092devs.nexfusion.extras.common.SafeModeGuard.recordToggleChange(
+            context = context,
+            namespace = "linkedin",
+            prefKey = fullKey,
+            oldValue = sp.getBoolean(fullKey, false),
+            newValue = value,
+            label = key,
+        )
+        sp.edit().putBoolean(fullKey, value).apply()
     }
 }
 

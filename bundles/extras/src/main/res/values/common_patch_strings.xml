@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="patch_name_disable_ads">Disable ads</string>
   <string name="patch_desc_disable_ads">Disables in-app ads and ad-loading SDKs.</string>
@@ -49,4 +49,7 @@
   <string name="patch_desc_upload_instants_from_gallery">Adds a Gallery button to the Instants (QuickSnap) camera so you can send any photo from your gallery.</string>
   <string name="patch_name_copy_profile_username">Copy profile username</string>
   <string name="patch_desc_copy_profile_username">Long-press a profile\'s username handle to copy it to the clipboard.</string>
+    <string name="patch_warning_split_settings">Note: Individual toggles are managed in NexFusion Manager. Enabling any patch unlocks the in-app NexFusion menu for submenus and customization.</string>
+    <string name="patch_warning_ban_risk">Warning: This feature may trigger account restrictions or temporary bans. Use at your own risk.</string>
+    <string name="patch_warning_experimental">Warning: Experimental feature. If it causes crashes, Safe Mode will automatically undo the last changed toggle.</string>
 </resources>

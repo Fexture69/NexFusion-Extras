@@ -4792,197 +4792,58 @@ val TelegramNexFusionSettingsPatch = patch(
     TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
 }
 
-val TelegramLocalPremiumPatch = patch(
-    name = "Local Premium",
-    description = "Unlocks client-side Telegram Premium UI and local perks.",
+private fun tgPatch(
+    name: String,
+    description: String,
+    prefKey: String,
+    applyState: (Boolean) -> Unit,
+) = patch(
+    name = name,
+    description = description,
     use = false,
 ) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_local_premium")
-    TelegramFeatureState.localPremium = TelegramPrefs.getBool(appContext, "tg_local_premium", true)
+    TelegramPrefs.markPatchEnabled(appContext, prefKey)
+    applyState(TelegramPrefs.getBool(appContext, prefKey, true))
     TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
 }
 
-val TelegramDisableSponsoredMessagesPatch = patch(
-    name = "Disable sponsored messages",
-    description = "Hides sponsored ad messages in Telegram channels.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_disable_sponsored")
-    TelegramFeatureState.disableSponsored = TelegramPrefs.getBool(appContext, "tg_disable_sponsored", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramAllowContentSavingPatch = patch(
-    name = "Allow content saving",
-    description = "Allows saving and forwarding messages from restricted chats and channels.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_allow_content_saving")
-    TelegramFeatureState.allowContentSaving = TelegramPrefs.getBool(appContext, "tg_allow_content_saving", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramEnableSavingStoriesPatch = patch(
-    name = "Enable saving stories",
-    description = "Allows saving and taking screenshots of Telegram stories.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_enable_saving_stories")
-    TelegramFeatureState.enableSavingStories = TelegramPrefs.getBool(appContext, "tg_enable_saving_stories", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramAllowScreenshotsPatch = patch(
-    name = "Allow screenshots everywhere",
-    description = "Removes FLAG_SECURE screenshot restrictions across Telegram.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_allow_screenshots")
-    TelegramFeatureState.allowScreenshots = TelegramPrefs.getBool(appContext, "tg_allow_screenshots", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramHideSeenPatch = patch(
-    name = "Hide seen status",
-    description = "Prevents sending read receipts for private chats, groups, and channels.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_seen_private")
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_seen_groups")
-    TelegramFeatureState.hideSeenPrivate = TelegramPrefs.getBool(appContext, "tg_hide_seen_private", true)
-    TelegramFeatureState.hideSeenGroups = TelegramPrefs.getBool(appContext, "tg_hide_seen_groups", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramHideTypingPatch = patch(
-    name = "Hide typing status",
-    description = "Prevents sending typing and recording activity indicators.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_typing")
-    TelegramFeatureState.hideTyping = TelegramPrefs.getBool(appContext, "tg_hide_typing", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramHideStoryViewsPatch = patch(
-    name = "Hide story views",
-    description = "Prevents sending story view receipts when watching stories.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_story_views")
-    TelegramFeatureState.hideStoryViews = TelegramPrefs.getBool(appContext, "tg_hide_story_views", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramHideOnlinePatch = patch(
-    name = "Hide online status",
-    description = "Forces account status updates to report offline.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_online")
-    TelegramFeatureState.hideOnline = TelegramPrefs.getBool(appContext, "tg_hide_online", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramHidePhoneNumberPatch = patch(
-    name = "Hide phone number",
-    description = "Masks your phone number in Telegram drawer and settings.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_phone_number")
-    TelegramFeatureState.hidePhoneNumber = TelegramPrefs.getBool(appContext, "tg_hide_phone_number", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramAntiDeletePatch = patch(
-    name = "Anti-delete messages",
-    description = "Prevents deleted messages from disappearing from your local chat history.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_anti_delete")
-    TelegramFeatureState.antiDelete = TelegramPrefs.getBool(appContext, "tg_anti_delete", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramAntiDisappearingPatch = patch(
-    name = "Anti-disappearing messages & media",
-    description = "Prevents expiring TTL messages and view-once media from being removed locally.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_anti_disappearing")
-    TelegramFeatureState.antiDisappearing = TelegramPrefs.getBool(appContext, "tg_anti_disappearing", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramNoScreenshotNotifyPatch = patch(
-    name = "Disable screenshot notifications",
-    description = "Prevents sending screenshot notifications in secret chats.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_no_screenshot_notify")
-    TelegramFeatureState.noScreenshotNotify = TelegramPrefs.getBool(appContext, "tg_no_screenshot_notify", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramPreventSecretMediaPatch = patch(
-    name = "Prevent secret media self-destruct",
-    description = "Blocks self-destruct read/delete signals for disappearing photos and videos.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_prevent_secret_media")
-    TelegramFeatureState.preventSecretMedia = TelegramPrefs.getBool(appContext, "tg_prevent_secret_media", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramBoostDownloadSpeedPatch = patch(
-    name = "Boost download speed",
-    description = "Increases FileLoadOperation chunk size and parallel CDN download requests.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_boost_download")
-    TelegramFeatureState.boostDownload = TelegramPrefs.getBool(appContext, "tg_boost_download", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramBoostUploadSpeedPatch = patch(
-    name = "Boost upload speed",
-    description = "Increases FileUploadOperation chunk size and parallel upload connections.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_boost_upload")
-    TelegramFeatureState.boostUpload = TelegramPrefs.getBool(appContext, "tg_boost_upload", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramShowSecondsPatch = patch(
-    name = "Show seconds in timestamps",
-    description = "Displays seconds (HH:mm:ss) in message timestamps.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_show_seconds")
-    TelegramFeatureState.showSeconds = TelegramPrefs.getBool(appContext, "tg_show_seconds", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramHideUpdatePromptsPatch = patch(
-    name = "Hide app update prompts",
-    description = "Suppresses Telegram in-app update checks and version banners.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_hide_update_prompts")
-    TelegramFeatureState.hideUpdatePrompts = TelegramPrefs.getBool(appContext, "tg_hide_update_prompts", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
-
-val TelegramEnableNewsFeedPatch = patch(
-    name = "Enable news feed",
-    description = "Enables the News Feed tab on Telegram 13.4 and newer.",
-    use = false,
-) {
-    TelegramPrefs.markPatchEnabled(appContext, "tg_enable_news_feed")
-    TelegramFeatureState.enableNewsFeed = TelegramPrefs.getBool(appContext, "tg_enable_news_feed", true)
-    TelegramBootstrap.ensureAllHooks(this, classLoader, appContext)
-}
+val TelegramLocalPremiumPatch = tgPatch("Local Premium", "Unlocks client-side Telegram Premium UI and local perks.", "tg_local_premium") { TelegramFeatureState.localPremium = it }
+val TelegramDisableSponsoredMessagesPatch = tgPatch("Disable sponsored messages", "Hides sponsored ad messages in Telegram channels.", "tg_disable_sponsored") { TelegramFeatureState.disableSponsored = it }
+val TelegramAllowContentSavingPatch = tgPatch("Allow content saving", "Allows saving and forwarding messages from restricted chats and channels.", "tg_allow_content_saving") { TelegramFeatureState.allowContentSaving = it }
+val TelegramEnableSavingStoriesPatch = tgPatch("Enable saving stories", "Allows saving and taking screenshots of Telegram stories.", "tg_enable_saving_stories") { TelegramFeatureState.enableSavingStories = it }
+val TelegramAllowScreenshotsPatch = tgPatch("Allow screenshots everywhere", "Removes FLAG_SECURE screenshot restrictions across Telegram.", "tg_allow_screenshots") { TelegramFeatureState.allowScreenshots = it }
+val TelegramHideSeenPatch = tgPatch("Hide seen status (private chats)", "Prevents sending read receipts for private chats.", "tg_hide_seen_private") { TelegramFeatureState.hideSeenPrivate = it }
+val TelegramHideSeenGroupsPatch = tgPatch("Hide seen status (groups & channels)", "Prevents sending read receipts for groups and channels.", "tg_hide_seen_groups") { TelegramFeatureState.hideSeenGroups = it }
+val TelegramHideTypingPatch = tgPatch("Hide typing status", "Prevents sending typing and recording activity indicators.", "tg_hide_typing") { TelegramFeatureState.hideTyping = it }
+val TelegramHideStoryViewsPatch = tgPatch("Hide story views", "Prevents sending story view receipts when watching stories.", "tg_hide_story_views") { TelegramFeatureState.hideStoryViews = it }
+val TelegramHideOnlinePatch = tgPatch("Hide online status", "Forces account status updates to report offline.", "tg_hide_online") { TelegramFeatureState.hideOnline = it }
+val TelegramHidePhoneNumberPatch = tgPatch("Hide phone number", "Masks your phone number in Telegram drawer and settings.", "tg_hide_phone_number") { TelegramFeatureState.hidePhoneNumber = it }
+val TelegramAntiDeletePatch = tgPatch("Anti-delete messages", "Prevents deleted messages from disappearing from your local chat history.", "tg_anti_delete") { TelegramFeatureState.antiDelete = it }
+val TelegramAntiDisappearingPatch = tgPatch("Anti-disappearing messages & media", "Prevents expiring TTL messages and view-once media from being removed locally.", "tg_anti_disappearing") { TelegramFeatureState.antiDisappearing = it }
+val TelegramEditHistoryPatch = tgPatch("Save edit history", "Keeps a local history of edited messages so you can view previous versions.", "tg_edit_history") { TelegramFeatureState.editHistory = it }
+val TelegramNoScreenshotNotifyPatch = tgPatch("Disable screenshot notifications", "Prevents sending screenshot notifications in secret chats.", "tg_no_screenshot_notify") { TelegramFeatureState.noScreenshotNotify = it }
+val TelegramPreventSecretMediaPatch = tgPatch("Prevent secret media self-destruct", "Blocks self-destruct read/delete signals for disappearing photos and videos.", "tg_prevent_secret_media") { TelegramFeatureState.preventSecretMedia = it }
+val TelegramBoostDownloadSpeedPatch = tgPatch("Boost download speed", "Increases FileLoadOperation chunk size and parallel CDN download requests.", "tg_boost_download") { TelegramFeatureState.boostDownload = it }
+val TelegramBoostUploadSpeedPatch = tgPatch("Boost upload speed", "Increases FileUploadOperation chunk size and parallel upload connections.", "tg_boost_upload") { TelegramFeatureState.boostUpload = it }
+val TelegramShowSecondsPatch = tgPatch("Show seconds in timestamps", "Displays seconds (HH:mm:ss) in message timestamps.", "tg_show_seconds") { TelegramFeatureState.showSeconds = it }
+val TelegramHideUpdatePromptsPatch = tgPatch("Hide app update prompts", "Suppresses Telegram in-app update checks and version banners.", "tg_hide_update_prompts") { TelegramFeatureState.hideUpdatePrompts = it }
+val TelegramEnableNewsFeedPatch = tgPatch("Enable news feed", "Enables the News Feed tab on Telegram 13.4 and newer.", "tg_enable_news_feed") { TelegramFeatureState.enableNewsFeed = it }
+val TelegramHideStoriesPatch = tgPatch("Hide stories", "Hides the Stories bar from the chat list.", "tg_hide_stories") { TelegramFeatureState.hideStories = it }
+val TelegramDisableProxySponsorPatch = tgPatch("Disable proxy sponsor", "Hides the pinned sponsor channel added by MTProto proxies.", "tg_disable_proxy_sponsor") { TelegramFeatureState.disableProxySponsor = it }
+val TelegramUnlimitedPinsPatch = tgPatch("Unlimited pinned chats", "Removes the local limit on pinned chats and dialogs.", "tg_unlimited_pins") { TelegramFeatureState.unlimitedPins = it }
+val TelegramDisableDoubleTapReactionPatch = tgPatch("Disable double-tap reaction", "Stops double-tapping a message from sending a quick reaction.", "tg_disable_double_tap_reaction") { TelegramFeatureState.disableDoubleTapReaction = it }
+val TelegramDisableNumberRoundingPatch = tgPatch("Disable number rounding", "Shows exact member, view, and reaction counts instead of rounded values.", "tg_disable_number_rounding") { TelegramFeatureState.disableNumberRounding = it }
+val TelegramRevealSpoilersPatch = tgPatch("Reveal spoilers automatically", "Shows spoiler-hidden text and media without tapping.", "tg_reveal_spoilers") { TelegramFeatureState.revealSpoilers = it }
+val TelegramShowMessageIdPatch = tgPatch("Show message ID", "Displays the numeric message ID in message details/timestamps.", "tg_show_message_id") { TelegramFeatureState.showMessageId = it }
+val TelegramShowProfileIdDcPatch = tgPatch("Show profile ID & DC", "Shows user/chat ID and datacenter number on profile pages.", "tg_show_profile_id_dc") { TelegramFeatureState.showProfileIdDc = it }
+val TelegramShowRegistrationDatePatch = tgPatch("Show registration date", "Estimates and displays account registration date on user profiles.", "tg_show_registration_date") { TelegramFeatureState.showRegistrationDate = it }
+val TelegramForceTranslateButtonPatch = tgPatch("Force translate button", "Always shows the Translate button in message menus.", "tg_force_translate_button") { TelegramFeatureState.forceTranslateButton = it }
+val TelegramTranslateAllChatsPatch = tgPatch("Translate all chats", "Shows the chat translation bar in all chats without Premium.", "tg_translate_all_chats") { TelegramFeatureState.translateAllChats = it }
+val TelegramDisableAppLoggingPatch = tgPatch("Disable app logging", "Reduces internal Telegram debug logs and file writes.", "tg_disable_app_logging") { TelegramFeatureState.disableAppLogging = it }
+val TelegramFixTlErrorPatch = tgPatch("Fix TL error", "Attempts to recover from common Telegram serialization errors.", "tg_fix_tl_error") { TelegramFeatureState.fixTlError = it }
+val TelegramMarkReadAfterSendPatch = tgPatch("Mark read after sending", "Marks a chat as read only after you send a reply.", "tg_mark_read_after_send") { TelegramFeatureState.markReadAfterSend = it }
+val TelegramDisableChannelSwipeBackPatch = tgPatch("Disable channel swipe back", "Disables accidental swipe-back gestures inside channels.", "tg_disable_channel_swipe_back") { TelegramFeatureState.disableChannelSwipeBack = it }
+val TelegramDisableProfileSwipeBackPatch = tgPatch("Disable profile swipe back", "Disables accidental swipe-back gestures on profile screens.", "tg_disable_profile_swipe_back") { TelegramFeatureState.disableProfileSwipeBack = it }
 
 val TelegramPatches = arrayOf(
     TelegramNexFusionSettingsPatch,

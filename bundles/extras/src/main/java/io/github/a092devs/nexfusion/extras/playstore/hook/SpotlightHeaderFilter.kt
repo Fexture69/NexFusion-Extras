@@ -26,12 +26,17 @@ object SpotlightHeaderFilter {
                 toByteArrayMethod = targets.protobufToByteArrayMethod.resolve(classLoader),
                 editor = ProtoEditor.from(classLoader, targets),
             )
+        android.util.Log.i("NexFusion", "PlayStore: SpotlightHeaderFilter hooked ${spotlight.tabAccessor.className}.${spotlight.tabAccessor.methodName}")
         XposedBridge.hookMethod(
             spotlight.tabAccessor.resolve(classLoader),
             object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val tab = param.result ?: return
-                    param.result = interceptor.filterTab(tab)
+                    val filtered = interceptor.filterTab(tab)
+                    if (filtered !== tab) {
+                        android.util.Log.i("NexFusion", "PlayStore: SpotlightHeaderFilter stripped header fields")
+                    }
+                    param.result = filtered
                 }
             },
         )

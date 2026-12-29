@@ -41,11 +41,19 @@ internal object WhatsAppPrefs {
     fun init(context: Context): SharedPreferences {
         return prefs ?: (context.applicationContext ?: context)
             .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .also { prefs = it }
+            .also {
+                prefs = it
+                io.github.a092devs.nexfusion.extras.common.SafeModeGuard.attach(
+                    context = context,
+                    namespace = "whatsapp",
+                    appPrefs = it,
+                ) { activity -> WhatsAppSettingsInjector.showSettingsDialog(activity) }
+            }
     }
 
     fun getBool(context: Context, key: String, default: Boolean): Boolean {
         val sp = init(context)
+        if (io.github.a092devs.nexfusion.extras.common.SafeModeGuard.isSafeMode("whatsapp")) return false
         val uiKey = "$UI_PREFIX$key"
         return if (sp.contains(uiKey)) sp.getBoolean(uiKey, default) else managerEnabledPatches.contains(key)
     }
@@ -888,6 +896,15 @@ internal object WhatsAppSettingsInjector {
                 thumbTintList = ColorStateList.valueOf(if (isChecked) accent else textSecondary)
                 trackTintList = ColorStateList.valueOf(if (isChecked) trackOn else trackOff)
                 setOnCheckedChangeListener { _, checked ->
+                    val prev = sp.getBoolean(uiKey, isChecked)
+                    io.github.a092devs.nexfusion.extras.common.SafeModeGuard.recordToggleChange(
+                        context = ctx,
+                        namespace = "whatsapp",
+                        prefKey = uiKey,
+                        oldValue = prev,
+                        newValue = checked,
+                        label = title,
+                    )
                     sp.edit().putBoolean(uiKey, checked).apply()
                     thumbTintList = ColorStateList.valueOf(if (checked) accent else textSecondary)
                     trackTintList = ColorStateList.valueOf(if (checked) trackOn else trackOff)
@@ -1484,9 +1501,6 @@ internal object WhatsAppSettingsInjector {
             onSubClick = { showCallPrivacySubmenu() },
         ) {
             WhatsAppExtraStatusCallsFlags.callPrivacyAdvanced = it
-        }
-        addRow(statusCallsCard, "volume_call_mute", str(R.string.wa_title_volume_call_mute, "Mute call ringtone with volume"), str(R.string.wa_desc_volume_call_mute, "Silence incoming call ringtone using volume keys outside full screen"), WhatsAppExtraFeatures.volumeCallMute, details = "Allows pressing Volume Down/Up to silence an incoming WhatsApp call ringtone even when the call is not in full-screen view.") {
-            WhatsAppExtraFeatures.volumeCallMute = it
         }
         var refreshCallRecordChip: (() -> Unit)? = null
         fun callRecordChipText(): String = when (WhatsAppExtraStatusCallsFlags.callRecordingSource) {

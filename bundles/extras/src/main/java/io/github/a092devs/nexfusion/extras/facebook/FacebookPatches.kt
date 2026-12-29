@@ -1449,6 +1449,52 @@ val FacebookNexFusionSettingsPatch = patch(
     FacebookBootstrap.install(classLoader, appContext)
 }
 
+private fun fbPatch(
+    name: String,
+    description: String,
+    apply: () -> Unit,
+) = patch(
+    name = name,
+    description = description,
+    use = false,
+) {
+    apply()
+    FacebookBootstrap.install(classLoader, appContext)
+}
+
+val FbHideNewsFeedAds = fbPatch("Hide news feed ads", "Hides sponsored ads from the Facebook news feed.") { FacebookFeatureState.adsNewsFeed = true }
+val FbHideStoryAds = fbPatch("Hide story ads", "Hides sponsored ads in Facebook Stories.") { FacebookFeatureState.adsStories = true }
+val FbHideReelAds = fbPatch("Hide reel ads", "Hides sponsored ads in Facebook Reels.") { FacebookFeatureState.adsReels = true }
+val FbHideMarketplaceAds = fbPatch("Hide marketplace ads", "Hides sponsored listings in Marketplace.") { FacebookFeatureState.adsMarketplace = true }
+val FbHideGameAds = fbPatch("Hide game ads", "Hides game ad placements inside Facebook.") { FacebookFeatureState.adsGame = true }
+val FbAdsOptOut = fbPatch("Ads opt-out spoof", "Signals ad opt-out preferences to reduce targeted ads.") { FacebookFeatureState.adsOptOut = true }
+val FbHideSuggestions = fbPatch("Hide suggested posts", "Hides suggested posts from the news feed.") { FacebookFeatureState.feedSuggestions = true }
+val FbHidePymk = fbPatch("Hide People You May Know", "Hides People You May Know cards from the feed.") { FacebookFeatureState.feedPymk = true }
+val FbHideFeedReels = fbPatch("Hide Reels in feed", "Hides Reels carousels inside the news feed.") { FacebookFeatureState.feedReels = true }
+val FbHideThreads = fbPatch("Hide Threads promos", "Hides Threads promotion cards in the feed.") { FacebookFeatureState.feedThreads = true }
+val FbHideFeedStories = fbPatch("Hide stories in feed", "Hides inline story units inside the news feed.") { FacebookFeatureState.feedStories = true }
+val FbHideSuggestedReels = fbPatch("Hide suggested Reels", "Hides suggested Reels cards from the feed.") { FacebookFeatureState.feedSuggestedReels = true }
+val FbHideStoriesTray = fbPatch("Hide Stories tray", "Hides the Stories tray at the top of the home feed.") { FacebookFeatureState.storiesHideTray = true }
+val FbHideSuggestedStories = fbPatch("Hide suggested Stories", "Hides suggested story bubbles in the Stories tray.") { FacebookFeatureState.storiesHideSuggested = true }
+val FbHideAiContent = fbPatch("Hide AI content", "Hides AI-generated content cards from the feed.") { FacebookFeatureState.feedAiContent = true }
+val FbHideStorySeen = fbPatch("Hide story seen status", "Views Facebook Stories without marking them as seen.") { FacebookFeatureState.storiesHideSeen = true }
+val FbDownloadReels = fbPatch("Download Reels", "Adds a Download button to Facebook Reels.") { FacebookFeatureState.dlReels = true }
+val FbDownloadStories = fbPatch("Download Stories", "Adds a Download option to Facebook Stories.") { FacebookFeatureState.dlStories = true }
+val FbDownloadFeedMedia = fbPatch("Download feed media", "Adds a Download option for photos and videos in the feed.") { FacebookFeatureState.dlFeedMedia = true }
+val FbHideReelsTab = fbPatch("Hide Reels tab", "Hides the Reels tab from the bottom navigation bar.") { FacebookFeatureState.navHideReels = true }
+val FbHideMarketplaceTab = fbPatch("Hide Marketplace tab", "Hides the Marketplace tab from the bottom navigation bar.") { FacebookFeatureState.navHideMarketplace = true }
+val FbHideGamesTab = fbPatch("Hide Games tab", "Hides the Games tab from the bottom navigation bar.") { FacebookFeatureState.navHideGames = true }
+val FbDisableAutoRefresh = fbPatch("Disable auto refresh", "Stops the Facebook feed from refreshing automatically.") { FacebookFeatureState.feedNoAutoRefresh = true }
+val FbBackExits = fbPatch("Back exits app", "Allows pressing Back on the home feed to exit the app.") { FacebookFeatureState.backExits = true }
+val FbHideAffiliateLinks = fbPatch("Hide affiliate links", "Hides affiliate link cards and badges.") { FacebookFeatureState.hideAffiliateLinks = true }
+val FbDisableAutoPlay = fbPatch("Disable autoplay", "Prevents videos from auto-playing in the feed.") { FacebookFeatureState.disableAutoPlay = true }
+val FbCleanUrls = fbPatch("Sanitize share links", "Removes tracking parameters from shared Facebook links.") { FacebookFeatureState.cleanUrls = true }
+val FbExternalBrowser = fbPatch("Open links externally", "Opens external links in your default browser instead of the in-app browser.") { FacebookFeatureState.externalBrowser = true }
+val FbAllowScreenshots = fbPatch("Allow screenshots", "Allows screenshots and screen recording in protected screens.") { FacebookFeatureState.allowScreenshots = true }
+val FbNoHdr = fbPatch("Disable HDR", "Disables HDR brightness boost on videos and photos.") { FacebookFeatureState.noHdr = true }
+val FbAmoledDark = fbPatch("AMOLED dark theme", "Replaces dark gray backgrounds with true black in dark mode.") { FacebookFeatureState.amoledDark = true }
+val FbBackgroundPlayback = fbPatch("Background playback", "Allows video audio to continue playing in the background.") { FacebookFeatureState.backgroundPlayback = true }
+
 val FacebookPatches = arrayOf(
     FacebookNexFusionSettingsPatch,
 )
