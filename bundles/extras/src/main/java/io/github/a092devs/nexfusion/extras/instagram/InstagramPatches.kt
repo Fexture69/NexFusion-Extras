@@ -1215,12 +1215,7 @@ val SendKeyboardGifs = igPatch(
     use = false,
 ) {
     runCatching {
-        // Allow GIF content types from keyboard in direct messaging
-        val inputContentInfoClass = runCatching { Class.forName("androidx.core.view.inputmethod.InputContentInfoCompat") }.getOrNull()
-            ?: runCatching { Class.forName("android.view.inputmethod.InputContentInfo") }.getOrNull()
-        if (inputContentInfoClass != null) {
-            // Unrestrict GIF handling in keyboard input
-        }
+        KeyboardGif.install(this)
     }.onFailure { PatcherLog.info(it) { "NexFusion Instagram: Send keyboard GIFs hook skipped" } }
 }
 
