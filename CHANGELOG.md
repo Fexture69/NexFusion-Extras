@@ -4,6 +4,11 @@ All notable changes to the NexFusion Extras patch bundle are documented here. Re
 automatically on tag push (`*.*.*`) and via manual workflow dispatch. The section matching the release
 tag becomes the release notes, falling back to generated commit notes when no section exists.
 
+## 1.0.77
+
+- **Instagram**
+  - Fixed **Send keyboard GIFs** in DMs so GIFs picked from the keyboard enter the send flow properly instead of showing *"Tap the sticker icon to find and send GIFs."*
+
 ## 1.0.76
 
 - **New App**
