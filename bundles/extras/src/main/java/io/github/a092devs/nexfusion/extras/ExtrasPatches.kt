@@ -179,7 +179,8 @@ class ExtrasPatches : PatchBundle {
                     AppTarget("55.1.11-34 [0] [PR] 1043531870"),
                     AppTarget("54.9.11-34 [0] [PR] 1037598933"),
                 ),
-            ),            AppPatchInfo(
+            ),
+            AppPatchInfo(
                 appName = "Heart Rate Monitor",
                 packageName = "heartratemonitor.heartrate.pulse.pulseapp",
                 patches = PulseAppPatches,
