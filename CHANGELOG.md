@@ -16,6 +16,12 @@ tag becomes the release notes, falling back to generated commit notes when no se
   - **Instagram**: Added settings search, faster username copy, and updated ad blocking
   - **WhatsApp**: Fixed **Separate Groups** crash with 5+ tabs
 
+## 1.0.75
+
+- **Life360**
+  - Add **Unlock Platinum** patch (`26.48.0`): unlocks Platinum membership UI, disables ads, suppresses trial/upsell CTAs, and clamps location request interval to 1s
+  - Contributed by [@Fexture69](https://github.com/Fexture69) ([PR #34](https://github.com/a092devs/NexFusion-Extras/pull/34))
+
 ## 1.0.74
 
 - **WhatsApp**
