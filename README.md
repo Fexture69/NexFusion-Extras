@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/a092devs/NexFusion-Extras/releases"><img src="https://img.shields.io/github/v/release/a092devs/NexFusion-Extras?style=flat&color=1f6feb&labelColor=21262d&logo=github&label=Release" alt="Latest Release" /></a>
     <a href="https://github.com/a092devs/NexFusion-Extras/releases"><img src="https://img.shields.io/github/downloads/a092devs/NexFusion-Extras/total?style=flat&color=238636&labelColor=21262d&logo=github&label=Downloads" alt="Total Downloads" /></a>
-    <img src="https://img.shields.io/badge/Targets-30%20App%20Families-238636?style=flat&labelColor=21262d" alt="Targets: 30 App Families" />
+    <img src="https://img.shields.io/badge/Targets-31%20App%20Families-238636?style=flat&labelColor=21262d" alt="Targets: 31 App Families" />
     <a href="https://t.me/NexFusion"><img src="https://img.shields.io/badge/Telegram%20Channel-@NexFusion-2f81f7?style=flat&labelColor=21262d&logo=telegram&logoColor=white" alt="Telegram Channel" /></a>
     <a href="https://t.me/a092devs"><img src="https://img.shields.io/badge/Telegram-@a092devs-2f81f7?style=flat&labelColor=21262d&logo=telegram&logoColor=white" alt="Telegram Support" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-d29922?style=flat&labelColor=21262d" alt="GPL-3.0" /></a>
@@ -16,7 +16,7 @@
 
 ## What is this?
 
-**NexFusion Extras** adds patches for 30 additional app families to **[NexFusion](https://github.com/a092devs/NexFusion)**.
+**NexFusion Extras** adds patches for 31 additional app families to **[NexFusion](https://github.com/a092devs/NexFusion)**.
 You don't need to install files manually — **NexFusion** downloads and updates this bundle directly inside the app.
 
 - **Keep official apps:** Your apps stay untouched and can still be updated from the Google Play Store.
@@ -72,7 +72,7 @@ You don't need to install files manually — **NexFusion** downloads and updates
 </details>
 
 <details>
-<summary><b>Utilities, Productivity & Sports (16 Apps)</b> — <i>1.1.1.1, 1DM, Adobe Scan, Alarmy, APKMirror Installer, Battery Guru, Google Play Store, Heart Rate Monitor, MacroDroid, NokoPrint, Proton VPN, Pydroid 3, ReadEra, SofaScore, TDM, WPS Office</i></summary>
+<summary><b>Utilities, Productivity & Sports (17 Apps)</b> — <i>1.1.1.1, 1DM, Adobe Scan, Alarmy, APKMirror Installer, Battery Guru, Google Play Store, Heart Rate Monitor, Life360, MacroDroid, NokoPrint, Proton VPN, Pydroid 3, ReadEra, SofaScore, TDM, WPS Office</i></summary>
 <br>
 
 | App | Package | What's Included |
@@ -85,6 +85,7 @@ You don't need to install files manually — **NexFusion** downloads and updates
 | **Battery Guru** | `com.paget96.batteryguru` | Unlock Premium, disable ads & consent, analytics, crash reporting, CrashGuard, and update checks |
 | **Google Play Store** | `com.android.vending` | Hide ads & promotions, sort search results, clean account & manage menus, customize navigation tabs, block self-updates, AMOLED theme |
 | **Heart Rate Monitor** | `heartratemonitor.heartrate.pulse.pulseapp` | Disable AppLovin MAX, AdMob, and Bigo ads and skip splash ad wait |
+| **Life360** | `com.life360.android.safetymapd` | Unlock Platinum membership UI, disable ads, faster 1s location update cadence |
 | **MacroDroid** | `com.arlosoft.macrodroid` | Unlock Pro features |
 | **NokoPrint** | `com.nokoprint` | Block ads & trackers, skip welcome screen |
 | **Proton VPN** | `ch.protonvpn.android` | Hide upgrade prompts, unlock NetShield toggles, Guest mode |
@@ -129,6 +130,7 @@ NexFusion Extras is built on top of open-source frameworks and GPL-3.0 patches p
 | **Google Play Store** | [hxreborn/playstore-adblock](https://github.com/hxreborn/playstore-adblock) |
 | **Instagram** | [SysAdminDoc/HushGram](https://github.com/SysAdminDoc/HushGram) • [crimera/piko](https://github.com/crimera/piko) • [somilkhan/Eclipse-2](https://github.com/somilkhan/Eclipse-2) |
 | **JioHotstar** | [vippium/brokenn-patches](https://github.com/vippium/brokenn-patches) |
+| **Life360** | Contributed by [@Fexture69](https://github.com/Fexture69) ([PR #34](https://github.com/a092devs/NexFusion-Extras/pull/34)) |
 | **LinkedIn** | [heyymichii/michii-patches](https://github.com/heyymichii/michii-patches) |
 | **NokoPrint** | kveld |
 | **Pinterest** | [browzomje/browzomje-patches](https://github.com/browzomje/browzomje-patches) |
