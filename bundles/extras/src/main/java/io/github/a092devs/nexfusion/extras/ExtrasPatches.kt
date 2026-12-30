@@ -131,6 +131,18 @@ class ExtrasPatches : PatchBundle {
                 ),
             ),
             AppPatchInfo(
+                appName = "entinyGram",
+                packageName = "ua.entaytion.entinygram",
+                patches = TelegramPatches,
+                targets = listOf(
+                    AppTarget("13.4.6-9e99476"),
+                    AppTarget("13.4.6-c402281"),
+                    AppTarget("13.4.6-71ffa46"),
+                    AppTarget("13.4.0-b68565d"),
+                    AppTarget("13.2.2-04f4ca5"),
+                ),
+            ),
+            AppPatchInfo(
                 appName = "exteraGram",
                 packageName = "com.exteragram.messenger",
                 patches = TelegramPatches,
